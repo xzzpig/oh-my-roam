@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+*.lock
+.direnv/
+/.roam/
+/..roam.secrets-key-*/
+.pi/
+artifacts/
+dist/
+coverage/

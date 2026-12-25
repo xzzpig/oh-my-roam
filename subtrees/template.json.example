@@ -1,0 +1,22 @@
+{
+  "$schema": "../schemas/subtree-metadata.schema.json",
+  "name": "example",
+  "prefix": "plugins/example",
+  "remote": "upstream-example",
+  "source": "https://github.com/example/collection.git",
+  "upstreamPath": "plugins/example",
+  "ref": "main",
+  "upstreamCommit": "<exact source SHA before split>",
+  "version": null,
+  "identity": {
+    "upstreamPluginName": "acme.example",
+    "pluginName": "xzzpig.example",
+    "strategy": "independent"
+  },
+  "squash": true,
+  "lastSyncedAt": "<ISO 8601>",
+  "notes": "Remove upstreamPath for a whole repository.",
+  "reapplyOnSync": [],
+  "doNotReintroduce": [],
+  "knownDebt": []
+}

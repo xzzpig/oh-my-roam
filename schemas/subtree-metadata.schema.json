@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "prefix",
+    "remote",
+    "source",
+    "ref",
+    "upstreamCommit",
+    "squash",
+    "lastSyncedAt",
+    "reapplyOnSync",
+    "doNotReintroduce",
+    "knownDebt"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "prefix": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}(?:/|$))(?!.*\\/\\.{1,2}(?:/|$))[a-zA-Z0-9_.@+-]+(?:/[a-zA-Z0-9_.@+-]+)*$"
+    },
+    "remote": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^(?:https?://|ssh://|git@|/)[^\\s]+$"
+    },
+    "upstreamPath": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}(?:/|$))(?!.*\\/\\.{1,2}(?:/|$))[a-zA-Z0-9_.@+-]+(?:/[a-zA-Z0-9_.@+-]+)*$"
+    },
+    "ref": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_./+-]*$"
+    },
+    "upstreamCommit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "version": {
+      "type": ["string", "null"]
+    },
+    "squash": {
+      "const": true
+    },
+    "lastSyncedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "reapplyOnSync": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "uniqueItems": true
+    },
+    "doNotReintroduce": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "uniqueItems": true
+    },
+    "knownDebt": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "reason", "state"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\r\\n]+$"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "state": {
+            "type": "string",
+            "pattern": "^(deleted|(100644|100755|120000):[a-f0-9]{40})$"
+          }
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["upstreamPluginName", "pluginName", "strategy"],
+      "properties": {
+        "upstreamPluginName": {
+          "$ref": "#/$defs/pluginName"
+        },
+        "pluginName": {
+          "$ref": "#/$defs/pluginName"
+        },
+        "strategy": {
+          "enum": ["independent", "replacement"]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "pluginName": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(?!(pi|earendil|mcp)(\\.|$))[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$"
+    }
+  },
+  "if": {
+    "properties": {
+      "prefix": {
+        "pattern": "^plugins/"
+      }
+    }
+  },
+  "then": {
+    "required": ["identity"]
+  },
+  "else": {
+    "not": {
+      "required": ["identity"]
+    }
+  }
+}

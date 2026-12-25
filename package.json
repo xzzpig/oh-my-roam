@@ -1,0 +1,45 @@
+{
+  "name": "oh-my-roam",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.29.1",
+  "engines": {
+    "node": ">=26.15.1",
+    "pnpm": ">=11 <12"
+  },
+  "workspaces": [
+    "plugins/*",
+    "packages/*"
+  ],
+  "chord": {
+    "plugins": [
+      "plugins/*"
+    ]
+  },
+  "scripts": {
+    "dev": "node scripts/roam-dev.mjs dev",
+    "dev:apply": "node scripts/roam-dev.mjs apply",
+    "dev:status": "node scripts/roam-dev.mjs status",
+    "dev:stop": "node scripts/roam-dev.mjs stop",
+    "dev:restart": "node scripts/roam-dev.mjs restart",
+    "dev:plugins": "node scripts/roam-dev.mjs plugin list",
+    "dev:check": "node scripts/roam-dev.mjs plugin check .",
+    "dev:reset": "node scripts/roam-dev.mjs reset",
+    "roam": "node scripts/roam-dev.mjs cli",
+    "check:plugins": "node scripts/check-plugins.mjs",
+    "check:upstreams": "node env/ensure-upstreams.mjs --check",
+    "audit:fork-divergence": "node scripts/audit-forks.mjs",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p tsconfig.json && pnpm --filter './plugins/*' --filter './packages/*' --if-present run typecheck",
+    "test": "node --test scripts/*.test.mjs && pnpm --filter './plugins/*' --filter './packages/*' --if-present run test",
+    "verify": "pnpm check:plugins && pnpm dev:check && pnpm check:upstreams && pnpm audit:fork-divergence && pnpm format:check && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.11.0",
+    "@types/node": "26.0.0",
+    "@types/semver": "7.7.1",
+    "prettier": "3.6.2",
+    "semver": "7.8.5",
+    "typescript": "5.9.3"
+  }
+}
