@@ -74,3 +74,9 @@ git subtree merge --prefix="$prefix" --squash "$target"
 环境导出 `OH_MY_ROAM_ROOT`、`ROAM_UPSTREAM_METADATA_DIR`、`ROAM_UPSTREAM_NAMES` 和 `ROAM_UPSTREAM_<NAME>_{SOURCE,REMOTE,REF,COMMIT,PREFIX,PATH}`；NAME 大写并把连字符替换为下划线，PATH 为上游相对路径。进入目录会先检查全部记录、已有 URL 和本地 `remote.<remote>.roam-ref`，再补齐缺失 remote 和锁。不 fetch、合并、提交或推送。
 
 URL 冲突时先比对记录与 `git remote -v`，查清来源，禁止自动覆盖。需要变更 ref 时先确认新目标，显式 fetch 并审阅新旧历史，按上述流程同步。同步成功后一起更新记录及 `git config --local "remote.$remote.roam-ref" "$ref"`（ref 为新值），再校验和重载。其他 clone 遇到 ref 冲突也应先核对已提交的迁移，再更新本地锁。
+
+## 全新检出的差异审计
+
+CI（含发布准备）和本地 `pnpm publish:all` 在验证前调用 `node scripts/prepare-upstreams.mjs`。它遍历所有记录，只为缺少的原始提交从记录中的公开 GitHub HTTPS 仓库按完整 SHA 获取，并再次核实提交。不添加 remote、不合并、不切换分支，也不会用最新 HEAD 替代。上游不可用或提交无法核实时流程停止。
+
+本地直接运行 `pnpm verify` 不会自动下载基线。新检出可先手动运行上述准备命令；非 GitHub 来源请按前文手动获取并核实。基线就绪后仍须通过 `pnpm audit:fork-divergence`。

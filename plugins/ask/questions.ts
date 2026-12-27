@@ -32,10 +32,8 @@ export function wrongQuestions(questions: readonly Question[]): string | undefin
 	for (const [index, question] of questions.entries()) {
 		const { kind, options = [] } = question;
 		const wrong = (what: string) => `questions[${index}]: ${what}`;
-		if (kind === "text" && options.length > 0)
-			return wrong('a "text" question takes no options; use "one" or "many"');
-		if ((kind === "one" || kind === "many") && options.length < 2)
-			return wrong(`"${kind}" needs at least two options`);
+		if (kind === "text" && options.length > 0) return wrong('a "text" question takes no options; use "one" or "many"');
+		if ((kind === "one" || kind === "many") && options.length < 2) return wrong(`"${kind}" needs at least two options`);
 		if (kind === "confirm" && options.length !== 0 && options.length !== 2)
 			return wrong('"confirm" takes no options (Yes and No) or exactly two');
 		if (new Set(options.map(({ label }) => label.trim())).size !== options.length)
@@ -72,3 +70,12 @@ export const toldAnswers = (questions: readonly Question[], given: readonly Answ
 			return `${index + 1}. ${question.question}\n${[...picked, ...own].map((line) => `   → ${line}`).join("\n")}`;
 		})
 		.join("\n");
+
+/** Zero-based indices refer to the immutable question snapshot, not translated labels. */
+export type Row = {
+	readonly picked: readonly number[];
+	readonly text?: string | undefined;
+	readonly note?: string | undefined;
+	readonly optionNotes?: readonly { index: number; note: string }[] | undefined;
+};
+export type Mode = "submit" | "elaborate";

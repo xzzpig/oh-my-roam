@@ -1,43 +1,289 @@
-.question {
-	margin: 0;
-	overflow-wrap: anywhere;
-	font-weight: var(--semantic-font-weight-ui-selected);
-}
-
-.quiet {
-	margin: 0;
-	overflow-wrap: anywhere;
-	white-space: pre-wrap;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-}
-
-.option {
-	display: grid;
-	min-inline-size: 0;
-}
-
-.name {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0 var(--semantic-dimension-space-gap-small);
+.card {
+	--accent: var(--semantic-color-text-link, LinkText);
+	--wash: color-mix(in srgb, var(--accent) 8%, transparent);
+	--line: color-mix(in srgb, var(--semantic-color-text-primary) 16%, transparent);
+	--muted: var(--semantic-color-text-secondary);
+	container-type: inline-size;
+	box-sizing: border-box;
+	width: 100%;
+	padding: clamp(10px, 2vw, 18px);
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	color: var(--semantic-color-text-primary);
 	overflow-wrap: anywhere;
 }
-
-/* Under the words of "Something else", past its control. */
-.own {
-	margin-inline-start: calc(var(--semantic-dimension-size-icon) + var(--semantic-dimension-space-gap-small));
-}
-
+.card,
+.card fieldset,
+.card section,
+.card label,
 .told {
 	display: grid;
-	gap: var(--semantic-dimension-space-gap-small);
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+	gap: 8px;
 	margin: 0;
-	overflow-wrap: anywhere;
 }
-
-.told dd {
-	margin: 0;
+.card fieldset {
+	border: 0;
+	padding: 0;
+}
+.header,
+.actions,
+.tabs,
+.extras,
+.editor summary,
+.option > button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.header,
+.actions,
+.extras {
+	flex-wrap: wrap;
+}
+.header {
+	justify-content: space-between;
+	color: var(--muted);
+	font-size: 13px;
+}
+.tabs {
+	overflow-x: auto;
+	padding: 3px;
+	gap: 3px;
+}
+.card button:not([class]),
+.card .edit,
+.editor summary {
+	color: inherit;
+	cursor: pointer;
+	border: 0;
+	background: transparent;
+	text-align: start;
+	border-radius: 8px;
+	font: inherit;
+	overflow-wrap: anywhere;
+	min-height: 34px;
+	padding: 5px 10px;
+}
+.card .tabs button {
+	flex: none;
+	min-width: 33px;
+	text-align: center;
+}
+.card :is(button, summary, textarea):focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+.card .tabs button[aria-current],
+.card .editor[open] summary,
+.badge,
+.card [data-ask-candidates] button {
+	background: var(--wash);
+	color: var(--accent);
+}
+.question {
+	font-size: 1.15rem;
+	line-height: 1.35;
+	margin-top: 4px;
 	white-space: pre-wrap;
+}
+.quiet,
+.annotation,
+.editor summary,
+.preview,
+.card label,
+.told small {
+	color: var(--muted);
+	font-size: 13px;
+	line-height: 1.5;
+}
+.quiet {
+	display: block;
+}
+.quiet,
+.annotation,
+.told {
+	white-space: pre-wrap;
+	margin: 0;
+}
+.card p {
+	margin-bottom: 6px;
+}
+.option {
+	position: relative;
+	border: 1px solid var(--line);
+	border-radius: 11px;
+	min-width: 0;
+}
+.option:has([aria-pressed="true"]) {
+	background: var(--wash);
+	border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.card .option > button {
+	width: calc(100% - 88px);
+	min-height: 48px;
+	padding: 10px 12px;
+	gap: 12px;
+	line-height: 1.5;
+}
+.circle,
+.square {
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	flex: 0 0 17px;
+	height: 17px;
+	border: 1px solid var(--muted);
+	border-radius: 50%;
+}
+.square {
+	border-radius: 4px;
+	font-size: 13px;
+	line-height: 1;
+}
+[aria-pressed="true"] .circle {
+	border-color: currentColor;
+	background: radial-gradient(circle, currentColor 45%, transparent 50%);
+}
+[aria-pressed="true"] .square {
+	border-color: currentColor;
+}
+.option [aria-pressed="true"] :is(.square, .circle, strong),
+.answer,
+.card .edit {
+	color: var(--accent);
+}
+.badge {
+	display: inline-block;
+	font-size: 11px;
+	padding: 1px 7px;
+	border-radius: 6px;
+}
+.card .editor summary {
+	list-style: none;
+	width: fit-content;
+	color: var(--muted);
+	font-size: 13px;
+	gap: 5px;
+}
+.editor summary::-webkit-details-marker {
+	display: none;
+}
+.card .option summary {
+	position: absolute;
+	inset-inline-end: 3px;
+	top: 2px;
+	min-width: 44px;
+	justify-content: center;
+	min-height: 44px;
+}
+.extras > div {
+	min-width: 0;
+	max-width: 100%;
+}
+.extras > div:has([open], .preview) {
+	width: 100%;
+}
+.option .editor[open],
+.preview {
+	padding: 0 12px 10px;
+}
+.preview {
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+.editor[open] + .preview {
+	display: none;
+}
+.card textarea {
+	box-sizing: border-box;
+	width: 100%;
+	font: inherit;
+	color: var(--semantic-color-text-primary);
+	background: transparent;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 8px;
+	resize: vertical;
+	min-height: 40px;
+	field-sizing: content;
+	max-height: 35dvh;
+	scroll-margin-block: 4rem;
+}
+.told,
+.actions {
+	border-top: 1px solid var(--line);
+	padding-top: 12px;
+}
+.told {
+	display: grid;
+	gap: 5px;
+	padding-bottom: 6px;
+}
+.card .edit {
+	padding: 0;
+	font-weight: 600;
+}
+.annotation {
+	border-inline-start: 2px solid var(--line);
+	padding-inline-start: 9px;
+}
+.told small {
+	display: block;
+	color: var(--accent);
+}
+.actions {
+	justify-content: flex-end;
+}
+.actions > button:first-child {
+	margin-inline-end: auto;
+}
+@container (max-width:440px) {
+	.option summary span {
+		display: none;
+	}
+	.card .option > button {
+		width: calc(100% - 52px);
+		padding: 9px;
+		gap: 8px;
+	}
+	.actions {
+		gap: 6px;
+	}
+	.actions:has(> button:nth-child(4)) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 40px;
+	}
+	.actions button {
+		min-width: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.actions > button:first-child {
+		margin-inline-end: auto;
+	}
+}
+@media (pointer: coarse) {
+	.card button:not([class]),
+	.card textarea,
+	.card .editor summary,
+	.card .tabs button,
+	.card .edit,
+	.card .actions button {
+		min-height: 44px;
+	}
+	.card textarea {
+		font-size: 16px;
+	}
+}
+@media (hover: hover) {
+	.option:has(> button:hover),
+	.card summary:hover,
+	.card .tabs button:hover {
+		background: var(--wash);
+	}
 }

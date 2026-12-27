@@ -1,77 +1,40 @@
-# Questions
+# Ask
 
-For Pi Roam: what the agent needs from you, as something to pick instead of an answer to type: one choice, several, a yes or no, or a
-few words. Several questions come one after another in the same card, and what the agent recommends is marked.
+在 Pi Roam 会话或收件箱中回答 Agent 的问题。支持单选、多选、是非题和文字回答，推荐选项不会自动选中。
 
-![A question with several answers to pick](docs/questions.png)
+## 安装与启用
 
-## Install it
-
-In Pi, press Cmd+K (Ctrl+K on Windows and Linux), open **Plugins**, press **Add plugin** and paste:
-
-```text
-https://github.com/sudoish/pi-ask
-```
-
-Or in a terminal, where you have the `pi-roam` command (the Mac app doesn't add it):
+需要 Pi Roam 1.11.0 或兼容的 1.x 版本、Node.js 26.15.1 或更高版本。npm 版本发布后，运行：
 
 ```sh
-pi-roam plugin install git:github.com/sudoish/pi-ask
+pi-roam plugin install npm:@xzzpig/pi-roam-ask@0.1.0
 ```
 
-Agents have it from their next turn. Turn it off or remove it on the Plugins page.
+`xzzpig.ask` 默认关闭。先处理完原版待答请求，关闭 `sudoish.ask`，再在插件页启用 Ask。启用后主 Agent 会优先使用 `questions__ask` 并等待答复；改用聊天表示没有批准任何选择。要切回原版，请先处理新版请求再关闭新版，两个插件不迁移在途数据。
 
-It needs Pi Roam 1.10 or newer. It is tested on 1.10 and 1.11, in WebKit (the Mac app's engine) and Chromium.
+独立派生自 [Thiago Pacheco 的 sudoish.ask 0.1.0](https://github.com/sudoish/pi-ask/tree/df7b75b25696d376001a31bb57ddb9b8febf5996)，保留 [MIT 许可证与署名](LICENSE)。
 
-## What you can do with it
+## 回答问卷
 
-- **Next** goes on, **Back** returns with your picks kept, and the answers so far stay in view. **Send** sends them all.
-- **Something else** takes your own words, on any question with choices.
-- **Reply in chat** closes the questions. The agent is told that nothing was approved or chosen, and waits for you.
-- A recommendation is marked, never picked for you.
-- The questions are in your Inbox too, and wait through a restart. Stopping the agent takes them back.
+「提交答案」允许部分提交或全部跳过，未答不表示同意或拒绝。整题备注会保留；**未选项的备注不会随普通提交发送**。「请先解释」会发送全部备注，包括未选项上的问题。Agent 会收到先解释、只对仍需决定的相关题追问的提示，无备注的已答题不必重答。没有备注也可发出解释请求，此时没有指定追问对象。
 
-A message you write in the chat while questions are open waits until they are answered or closed: press **Reply in chat**.
+点击题号可任意跳题，✓ 表示已答。圆形为单选，方形为多选；推荐不代表已选。点击选项右侧的笔形图标原地写备注，不会自动选择该项。题下可展开「自填答案」或「整题备注」，再点入口收起并查看摘要，文本题可直接输入。点「复核」查看全部内容，点击题目可返回修改。发送后仅显示实际发送的回答和备注。切题不丢输入；已有填写时改用聊天需再次确认。草稿仅保留在当前表单中；关闭表单、离开当前问卷或刷新页面后不保留。
 
-## With Vim keys
+在自填答案、文本回答或两种备注中输入 `@` 和文件名片段，点选当前会话工作区的文件，仅插入路径，不读取正文或附加文件。搜索不可用时仍可手填。
 
-[pi-vim](https://github.com/sudoish/pi-vim) (after 0.1.1) works in it with nothing to set up:
+## 工具设置
 
-| Keys | |
-| --- | --- |
-| `g r` | To the question; `j` and `k` in the conversation walk onto it too |
-| `j k`, `g g`, `G` | Between the choices and buttons |
-| `Space` | Picks, or takes back |
-| `Enter` | Picks a choice; on a picked one goes on, or sends |
-| `i`, `Esc` | Into a field, and out of it |
+插件默认关闭。启用后，到全局、项目或会话的「设置 → Agent 工具 → Ask」管理。全局初始两个开关均开启：
 
-The next question has the keyboard as soon as it shows. A card that appears never takes it from you.
+- **结构化提问**：关闭后，后续模型请求不再提供 `questions__ask` 及其使用提示，不影响 Roam 自带提问。请先完成当前问卷再关闭：等待中的调用恢复时可能失败，答复不保证送达，也不会自动补发。
+- **Agent 自行选择工具**：允许有目标范围管理员权限的 Agent 调整 Ask，包括重新开启已关闭的提问。关闭后，当前范围内的 Agent 不能通过 Ask 自行管理；授权用户仍可修改。
 
-## How the agent uses it
+项目和会话默认继承最近的上级设置。覆盖后，设置入口可能显示为「结构化提问」（Structured questions），继承项会标注来源。选择在本级覆盖时，两个开关以上级当前值预填；保存后整条独立，不再跟随上级变化。移除本级覆盖即可恢复继承。
 
-It gets a tool, `questions__ask`, and a few lines in its prompt: use it for every question to you, ask all it needs at
-once, mark what it recommends and say why. It still is the model that decides to call it, so a question may now and then
-come as text. Subagents don't have it: they report to their agent, which asks. Pi's own approvals (Admin for a while,
-making a thing) keep their own cards.
+## 键盘与触控
 
-## Good to know
+聚焦问卷选项后，`1`–`9` 选择对应选项，↑↓ 移动，空格切换，←→ 切题，回车继续，`n` 编辑选项备注，`Shift+N` 编辑整题备注。输入框中按键用于编辑，不依赖 pi-vim。触屏直接点题号、选项和独立的备注入口。
 
-- **What it can do:** like every Pi plugin, its code runs with your Pi's rights and sees the page. It reads no files and
-  sends nothing anywhere by itself: your answers go into the conversation, and so to the model your agent uses. It has no
-  dependencies.
-- **It may need a fix after a Pi update.** A weekly test against the newest Pi tells when it does.
-- Another plugin that gives agents a tool for questions leaves them two to choose from. Keep one of them on.
+## 浏览器测试
 
-## Working on it
-
-```sh
-npm install --ignore-scripts
-npm run check && npm test
-npm run test:browser   # a throwaway Pi with pi-vim beside this folder's copy; PI_VIM names another folder
-                       # PI_ROAM_CLI names another Pi's dist/pi-roam.js
-```
-
-It needs Pi Roam 1.10 and its Node (26.15.1) or newer. `questions.ts` says what a question and an answer are,
-`worker.ts` is the agent's tool, and `questions-form.tsx` the card.
-
-[MIT](LICENSE)
+在仓库开发环境安装工作区依赖后，执行 `pnpm --filter @xzzpig/pi-roam-ask exec playwright install chromium` 并确保系统提供 Chromium 运行库；也可用 `CHROMIUM_PATH` 指定已安装的 Chromium 可执行文件。运行 `pnpm --filter @xzzpig/pi-roam-ask run test:browser`。测试创建临时 Roam、临时用户目录和本地模拟模型，不需要真实账号或 pi-vim。

@@ -8,3 +8,5 @@ artifacts/
 dist/
 coverage/
 /charts/roam/templates/
+
+/plugins/ask/

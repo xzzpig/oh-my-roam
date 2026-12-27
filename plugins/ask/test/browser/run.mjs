@@ -1,235 +1,185 @@
-// The questions in a real browser on a real Pi, answered with Vim keys (the pi-vim plugin, unchanged) and with a mouse.
-// `npm run test:browser`, or with engines: `… -- webkit`. `PI_SHOTS=<folder>` keeps pictures.
-
-import { join } from "node:path";
+import { checkSettings } from "./settings.mjs";
+import assert from "node:assert/strict";
 import { startWorld } from "./world.mjs";
-
-const engines = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["webkit", "chromium"];
-const SHOTS = process.env.PI_SHOTS;
-const ASK = {
-	title: "Before I set up the parser",
-	questions: [
-		{
-			question: "Which parser should I use?",
-			detail: "Both read the files we have.",
-			kind: "one",
-			options: [
-				{
-					label: "Recursive descent",
-					description: "No dependency, and the errors stay ours to word.",
-					recommended: true,
-				},
-				{ label: "A generated one", description: "Less code to write, one more build step." },
-			],
-		},
-		{
-			question: "What should it cover first?",
-			kind: "many",
-			options: [
-				{ label: "Expressions", recommended: true },
-				{ label: "Types", recommended: true },
-				{ label: "Macros" },
-			],
-		},
-		{ question: "Delete the old parser too?", kind: "confirm" },
-		{ question: "What should the module be called?", kind: "text" },
-	],
-};
 const world = await startWorld();
-let failures = 0;
-
-const look = (page) =>
-	page.evaluate(() => {
-		const cards = [...document.querySelectorAll('[data-transcript-entry="pi.things.request"]')];
-		const card = cards.at(-1);
-		const at = document.activeElement;
-		const field = at?.matches("[data-sudoish-vim-field]") ? at.querySelector("input, textarea") : at;
-		return {
-			mode: document.querySelector("[data-sudoish-vim]")?.dataset.sudoishVim,
-			keys: document.querySelector("[data-sudoish-vim-keys]")?.innerText ?? "",
-			open: cards.filter((each) => each.querySelector("form")).length,
-			step: card?.querySelector("[data-ask-step]")?.dataset.askStep ?? "",
-			on:
-				field?.getAttribute("data-ask-choice") ??
-				(field?.hasAttribute("data-ask-own") ? "field" : (at?.innerText ?? "").trim().split("\n")[0]),
-			picked: [...(card?.querySelectorAll('[data-ask-choice][aria-checked="true"]') ?? [])].map(
-				(each) => each.dataset.askChoice,
-			),
-			told: card?.querySelector("[data-ask-told]")?.innerText.replace(/\s+/g, " ") ?? "",
-			chips: [...(card?.querySelectorAll("form label") ?? [])].filter((each) =>
-				each.innerText.includes("Recommended"),
-			).length,
-			inComposer: at?.closest("[data-message]") != null,
-		};
-	});
-
-async function run(engine) {
-	const { browser, page, errors, app } = await world.open(engine);
-	let checks = 0;
-	const press = async (...keys) => {
-		for (const key of keys) await page.keyboard.press(key);
-	};
-	/** Waits for `holds`, up to 10 s: a slow machine is no failure. */
-	const check = async (what, holds) => {
-		checks++;
-		let seen;
-		for (let i = 0; i < 100; i++) {
-			seen = await look(page);
-			if (holds(seen)) return seen;
-			await page.waitForTimeout(100);
-		}
-		failures++;
-		console.log(`  ✖ ${engine}: ${what}\n    ${JSON.stringify(seen)}`);
-		return seen;
-	};
-	const answered = async (what, holds) => {
-		checks++;
-		for (let i = 0; i < 100 && world.heard.answers.length === 0; i++) await page.waitForTimeout(100);
-		const got = world.heard.answers.shift() ?? "nothing";
-		if (!holds(got)) {
-			failures++;
-			console.log(`  ✖ ${engine}: ${what}\n    ${JSON.stringify(got)}`);
-		}
-	};
-	const shot = async (name) => {
-		if (SHOTS) await page.screenshot({ path: join(SHOTS, `${engine}-${name}.png`) });
-	};
-	const ask = async (input) => {
-		await page.locator("[data-message]").first().click();
-		await page.keyboard.insertText(`Ask: ${JSON.stringify(input)}`);
-		await press("Enter");
-		await check("the questions show", ({ open }) => open === 1);
-	};
-
-	await page.goto(app);
-	await page.locator("[data-message]").first().waitFor();
-	await ask(ASK);
-	await check("a card that appears leaves the keyboard where it is", ({ inComposer }) => inComposer);
-	checks++;
-	if (!world.heard.offered) {
-		failures++;
-		console.log(`  ✖ ${engine}: the model is offered the tool`);
-	}
-
-	// Vim keys, from normal mode to the last answer.
-	await press("Escape", "g", "r");
-	await check(
-		"g r: the first choice, not picked, the recommendation marked",
-		({ on, picked, step, chips }) => on === "Recursive descent" && picked.length === 0 && step === "1" && chips === 1,
-	);
-	await shot("1-one");
-	await press("j");
-	await check("j moves without picking", ({ on, picked }) => on === "A generated one" && picked.length === 0);
-	await press("k", "Enter");
-	await check("Enter picks, and stays", ({ picked, step }) => picked.join() === "Recursive descent" && step === "1");
-	await press("Enter");
-	await check(
-		"Enter again goes on, the keyboard on the next first choice",
-		({ step, on, mode, told }) =>
-			step === "2" && on === "Expressions" && mode === "normal" && told.includes("Recursive descent"),
-	);
-	await press("Space", "j", "j", "Space");
-	await check(
-		"Space picks several, though it is the leader",
-		({ picked, keys }) => picked.join() === "Expressions,Macros" && keys === "",
-	);
-	await shot("2-many");
-	await press("Space");
-	await check("and takes one back", ({ picked }) => picked.join() === "Expressions");
-	await press("j", "Space", "Enter");
-	await check(
-		"something else, without its words: into its field",
-		({ on, mode, step }) => on === "field" && mode === "insert" && step === "2",
-	);
-	await page.keyboard.type("Comments");
-	await press("Escape");
-	await check(
-		"Esc leaves the field, not the question",
-		({ mode, on, step }) => mode === "normal" && on === "field" && step === "2",
-	);
-	await press("Enter");
-	await check(
-		"Enter goes on: yes or no",
-		({ step, on, picked }) => step === "3" && on === "Yes" && picked.length === 0,
-	);
-	await shot("3-confirm");
-	await press("G", "h");
-	await check("G and h: Back", ({ on }) => on === "Back" || on === "Reply in chat");
-	if ((await look(page)).on === "Reply in chat") await press("l");
-	await press("Enter");
-	await check("Back keeps what was picked", ({ step, picked }) => step === "2" && picked.join() === "Expressions,");
-	await press("Enter");
-	await check("and on again", ({ step }) => step === "3");
-	await press("g", "g", "j", "Enter", "Enter");
-	await check(
-		"a written one: ready to type",
-		({ step, on, mode }) => step === "4" && on === "field" && mode === "insert",
-	);
-	await page.keyboard.type("parser");
-	await shot("4-text");
-	await press("Escape", "Enter");
-	await check(
-		"Enter sends, and the card keeps the answers",
-		({ open, told }) => open === 0 && told.includes("Comments") && told.includes("parser"),
-	);
-	await answered("the agent gets them all", (got) =>
-		/→ Recursive descent\n[\s\S]*→ Expressions\n.*own words: Comments\n[\s\S]*→ No\n[\s\S]*→ parser/.test(got),
-	);
-	await page.getByText("Got it.").first().waitFor();
-	await shot("5-sent");
-	checks++;
-	if ((await page.getByText("questions__ask").count()) > 0) {
-		failures++;
-		console.log(`  ✖ ${engine}: the tool's own name shows`);
-	}
-	await check("back to reading", ({ mode }) => mode === "normal");
-
-	// One question by mouse, and back to the chat instead of answering.
-	await ask({
-		questions: [
-			{
-				question: "Push it?",
-				kind: "confirm",
-				options: [{ label: "Push it" }, { label: "Keep it local", recommended: true }],
-			},
-		],
-	});
-	await page.getByText("Keep it local").last().click();
-	await check("a click picks", ({ picked, step }) => picked.join() === "Keep it local" && step === "");
-	await page.getByRole("button", { name: "Send", exact: true }).last().click();
-	await answered("the agent gets it", (got) => got.includes("→ Keep it local"));
-	await check("sent", ({ open }) => open === 0);
-	await ask({ questions: [{ question: "Again?", kind: "confirm" }] });
-	await page.locator("[data-message]").first().click();
-	await page.keyboard.insertText("Actually, wait");
-	await press("Enter");
-	await page.waitForTimeout(1500);
-	await check("a message written meanwhile answers nothing", ({ open }) => open === 1);
-	checks++;
-	if (world.heard.answers.length > 0) {
-		failures++;
-		console.log(`  ✖ ${engine}: the agent waits on, a message or not`);
-	}
-	await page.getByRole("button", { name: "Reply in chat" }).last().click();
-	await answered(
-		"the agent is told nothing was approved, and gets the message",
-		(got) => got.includes("Nothing was approved") && got.includes("Actually, wait"),
-	);
-	await check("closed", ({ open }) => open === 0);
-
-	checks++;
-	if (errors.length > 0) {
-		failures++;
-		console.log(`  ✖ ${engine}: errors on the page\n    ${errors.join("\n    ")}`);
-	}
-	console.log(`${engine}: ${checks} checks`);
-	await browser.close();
-}
-
+const questions = [
+	{ question: "Select", kind: "many", options: [{ label: "First", recommended: true }, { label: "Second" }] },
+	{ question: "Why?", kind: "text" },
+];
 try {
-	for (const engine of engines) await run(engine);
+	for (const engine of process.argv.slice(2)) {
+		const { browser, page, errors, app } = await world.open(engine, { hasTouch: true });
+		try {
+			page.setDefaultTimeout(20000);
+			await page.goto(app);
+			await page.locator("[data-message]").first().waitFor();
+			const settingsUrl = await checkSettings(page, app, world.heard);
+			await page.goto(app);
+
+			const ask = async (items = questions) => {
+				await page.locator("[data-message]").first().click();
+				await page.keyboard.insertText(`Ask: ${JSON.stringify({ questions: items })}`);
+				await page
+					.getByRole("button", { name: /^(Send|Send message|Start session)$/ })
+					.last()
+					.click();
+				await page.locator("[data-ask-choice]").first().waitFor();
+				assert.ok(world.heard.offered);
+			};
+			const result = async () => {
+				for (let i = 0; i < 100 && !world.heard.answers.length; i++) await page.waitForTimeout(100);
+				return JSON.parse(world.heard.answers.shift() ?? "null");
+			};
+			const button = (name) => page.getByRole("button", { name, exact: true }).last();
+			const choices = page.locator("[data-ask-choice]");
+			await ask();
+			world.addFixture();
+			const field = (name) => page.getByRole("textbox", { name, exact: true });
+			const entry = (name) => page.locator(`summary[aria-label="${name}"]`).last();
+			assert.equal(await page.locator("form textarea:visible").count(), 0);
+			await entry("Your own answer").click();
+			const own = field("Your own answer");
+			await own.fill("@ask-sample");
+			const file = button("ask-sample.md");
+			await file.waitFor();
+			await page.keyboard.press("Tab");
+			for (const key of ["1", "ArrowRight", "ArrowLeft", "n"]) {
+				await page.keyboard.press(key);
+				assert.ok(await file.evaluate((node) => node === document.activeElement));
+				assert.equal(await choices.first().getAttribute("aria-pressed"), "false");
+			}
+			await page.keyboard.press("Enter");
+			assert.equal(await own.inputValue(), "@ask-sample.md");
+			await entry("Your own answer").click();
+			await page.getByText("@ask-sample.md", { exact: true }).filter({ visible: true }).waitFor();
+			await entry("Your own answer").click();
+			assert.equal(await own.inputValue(), "@ask-sample.md");
+			await own.fill("");
+			await choices.first().focus();
+			await page.keyboard.press("1");
+			await page.keyboard.press("ArrowDown");
+			await page.keyboard.press("Space");
+			assert.equal(await choices.last().getAttribute("aria-pressed"), "true");
+			await page.keyboard.press("n");
+			await page.keyboard.type("n 12");
+			await page.locator("textarea:focus").dispatchEvent("keydown", { key: "Enter", isComposing: true });
+			assert.equal(await field("Note for option 2").inputValue(), "n 12");
+			await choices.last().focus();
+			await page.keyboard.press("Shift+N");
+			await page.keyboard.insertText("整题");
+			await choices.first().focus();
+			await page.keyboard.press("Enter");
+			await field("Your answer").fill("custom");
+			await button("Review").click();
+			await button("Send").click();
+			const submitted = await result();
+			assert.deepEqual(submitted.questions[0].answer.picked, [0, 1]);
+			assert.equal(submitted.questions[0].note, "整题");
+			assert.equal(submitted.questions[0].optionNotes[0].note, "n 12");
+			await ask();
+			await entry("Note for option 1").tap();
+			await field("Note for option 1").waitFor();
+			await page.keyboard.insertText("why?");
+			assert.equal(await choices.first().getAttribute("aria-pressed"), "false");
+			await button("Review").tap();
+			await button("Explain first").tap();
+			assert.deepEqual((await result()).affectedQuestionIds, [0]);
+			await ask([
+				{
+					question: "Release strategy",
+					detail: "Choose an initial audience.",
+					kind: "one",
+					options: [
+						{ label: "Gradual rollout", description: "Start with 10% of users.", recommended: true },
+						{ label: "Public release", description: "Make it available to everyone." },
+					],
+				},
+				questions[1],
+			]);
+			assert.equal(await choices.first().getAttribute("aria-pressed"), "false");
+			await choices.last().tap();
+			await choices.first().tap();
+			assert.equal(await choices.last().getAttribute("aria-pressed"), "false");
+			await entry("Note for option 2").tap();
+			await field("Note for option 2").fill("   ");
+			await entry("Question note").tap();
+			await field("Question note").fill("   ");
+			await button("Review").tap();
+			await button("1. Release strategy").waitFor();
+			assert.doesNotMatch(
+				await page
+					.locator("form")
+					.filter({ has: button("1. Release strategy") })
+					.innerText(),
+				/Question note:|Only sent with Explain first/,
+			);
+			await button("1. Release strategy").tap();
+			await entry("Note for option 2").tap();
+			await field("Note for option 2").fill("hold for now");
+			await entry("Note for option 2").tap();
+			await page.getByText("hold for now", { exact: true }).filter({ visible: true }).waitFor();
+			await button("Review").tap();
+			await page.getByText("Only sent with Explain first").waitFor();
+			await button("1. Release strategy").tap();
+			await entry("Note for option 2").tap();
+			assert.equal(await field("Note for option 2").inputValue(), "hold for now");
+			await choices.last().tap();
+			await entry("Note for option 1").tap();
+			await field("Note for option 1").fill("not for submission");
+			await button("Review").tap();
+			await button("Send").tap();
+			const changed = await result();
+			assert.deepEqual(changed.questions[0].answer.picked, [1]);
+			assert.equal(changed.questions[0].optionNotes[0].note, "hold for now");
+			const receipt = page.locator('[data-ask-result="submit"]').last();
+			await receipt.getByText(/hold for now/).waitFor();
+			assert.doesNotMatch(await receipt.innerText(), /not for submission/);
+			assert.match(await receipt.innerText(), /Unanswered/);
+			await ask();
+			// End the Inbox visit before settling the request from the conversation.
+			await page
+				.getByRole("button", { name: /Inbox, 1/ })
+				.first()
+				.click();
+			await page.getByText("2 questions", { exact: true }).last().click();
+			await entry("Question note").click();
+			await field("Question note").last().fill("unsent inbox draft");
+			await page.getByText("Open in session", { exact: true }).last().click();
+			await page.locator("[data-message]").first().waitFor();
+			await entry("Question note").click();
+			assert.equal(await field("Question note").first().inputValue(), "");
+			await button("Review").click();
+			await button("Send").click();
+			assert.ok(!JSON.stringify(await result()).includes("unsent inbox draft"));
+			await ask();
+			await entry("Question note").click();
+			await field("Question note").fill("keep question");
+			await entry("Note for option 1").click();
+			await field("Note for option 1").fill("keep option");
+			await choices.first().focus();
+			await page.keyboard.press("Control+k");
+			await page.keyboard.type("Language");
+			await page.keyboard.press("Enter");
+			await page
+				.getByText(/简体中文|中文（简体）/)
+				.first()
+				.click({ timeout: 4000 });
+			await field("整题备注").waitFor();
+			assert.equal(await field("整题备注").inputValue(), "keep question");
+			assert.equal(await field("选项 1 备注").inputValue(), "keep option");
+			await page.goto(settingsUrl);
+			await page.getByText("Ask", { exact: true }).last().waitFor();
+			await page.getByText("结构化提问", { exact: true }).last().waitFor();
+			await page.getByText(/请先完成当前问卷再关闭/).waitFor();
+			await page.getByText("Agent 自行选择工具", { exact: true }).last().waitFor();
+			assert.deepEqual(errors, []);
+			console.log(
+				`${engine}: single/multi, review edits, receipt filtering, keyboard, IME, notes, file candidate focus, Inbox draft disposal, touch and live language switch passed`,
+			);
+		} finally {
+			await browser.close();
+		}
+	}
 } finally {
 	await world.close();
 }
-console.log(failures === 0 ? "all good" : `${failures} failed`);
-process.exit(failures === 0 ? 0 : 1);

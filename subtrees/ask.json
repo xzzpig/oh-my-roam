@@ -1,0 +1,177 @@
+{
+  "$schema": "../schemas/subtree-metadata.schema.json",
+  "name": "ask",
+  "prefix": "plugins/ask",
+  "remote": "upstream-ask",
+  "source": "https://github.com/sudoish/pi-ask",
+  "ref": "main",
+  "upstreamCommit": "df7b75b25696d376001a31bb57ddb9b8febf5996",
+  "version": "0.1.0",
+  "identity": {
+    "upstreamPluginName": "sudoish.ask",
+    "pluginName": "xzzpig.ask",
+    "strategy": "independent"
+  },
+  "squash": true,
+  "lastSyncedAt": "2026-12-27T13:38:32+00:00",
+  "notes": "整仓导入，保留 Thiago Pacheco 的 MIT 署名。",
+  "reapplyOnSync": [
+    "原生工具开关及权限、三级覆盖和继承，提问工具与专属提示同步动态生效",
+    "独立插件身份、默认关闭、pnpm 检查、npm 源码白名单和独立更新记录",
+    "按题序的可空答复与两种模式、工具输出预算及真实模型捕获测试",
+    "中英文标签跳题、轻量选项卡片与按需展开的两层备注、复核和防误退出、键盘与触控、会话内文件补全"
+  ],
+  "doNotReintroduce": [
+    "绕过作用域开关固定注册提问工具或常驻专属提示",
+    "上游插件 ID 和 npm 锁文件",
+    "强制每题必答或最后一题直接提交",
+    "依赖 pi-vim 或读取用户配置的浏览器测试"
+  ],
+  "knownDebt": [
+    {
+      "path": "README.md",
+      "reason": "npm 安装、切换、问卷操作及原生开关与在途风险说明",
+      "state": "100644:f20906ed58f0f2fbca860579a81427172020448d"
+    },
+    {
+      "path": "package-lock.json",
+      "reason": "工作区统一使用根 pnpm 锁",
+      "state": "deleted"
+    },
+    {
+      "path": "package.json",
+      "reason": "独立公开 npm 包、源码白名单、仓库归属、宿主依赖及工作区脚本",
+      "state": "100644:0b951182b0d15e799f38d56af2a17bf7db949afa"
+    },
+    {
+      "path": "plugin.json",
+      "reason": "声明独立 ID 和默认关闭",
+      "state": "100644:e57374527caa99069311873a696f6d20eb431f82"
+    },
+    {
+      "path": "plugin.ts",
+      "reason": "按本地 ID 生成契约名称",
+      "state": "100644:c9eb89c472c84d2905e588f2d9f4972f4dd8c802"
+    },
+    {
+      "path": "contract.ts",
+      "reason": "按模式校验等长可空答复，普通提交禁止未选项备注",
+      "state": "100644:bf622fc50676d9a2b22ee6c047cb661845a9bc16"
+    },
+    {
+      "path": "messages.ts",
+      "reason": "问卷与原生工具页中英文和等待答复风险提示",
+      "state": "100644:406e11e6bfd0a6e77757e41f42a0c4082efae462"
+    },
+    {
+      "path": "questions-form.tsx",
+      "reason": "访问期草稿、权限刷新隐藏、选项卡片与快捷键、按发送规则复核和展示",
+      "state": "100644:6a9f99f96206c029ef601eb33cf54e6cd2dbfb4c"
+    },
+    {
+      "path": "questions.module.css",
+      "reason": "主题化选项、焦点、折叠摘要、移动端操作布局与触控区域",
+      "state": "100644:7c3706982c34b6e22f400316483fe792dd4f213a"
+    },
+    {
+      "path": "questions.ts",
+      "reason": "保留题型校验并定义索引行和提交模式",
+      "state": "100644:8752cd731f8f4d2edfc6c9bafd15764b4bfeac76"
+    },
+    {
+      "path": "test/agent.test.ts",
+      "reason": "真实模型结果、动态工具和提示、过期调用、目标授权与在途关闭回归",
+      "state": "100644:142a512b93ee6819ec601026b86bd42aae8dee75"
+    },
+    {
+      "path": "test/browser/run.mjs",
+      "reason": "无 Vim 问卷交互、空白备注复核、语言切换及原生设置入口断言",
+      "state": "100644:51bf3b637cbac29c0db6eb0a0f068cbabc9d8889"
+    },
+    {
+      "path": "test/browser/world.mjs",
+      "reason": "隔离模型与工作区，逐次捕获工具可用性",
+      "state": "100644:a38f7de5215cd74428c494489a95fb027f097f2a"
+    },
+    {
+      "path": "web.tsx",
+      "reason": "访问期草稿和原生工具设置、覆盖表单注册",
+      "state": "100644:39e163cd58a0551b68223b1ad97667636a024003"
+    },
+    {
+      "path": "worker.ts",
+      "reason": "按持有状态发布直接工具、提示与管理工具，保留双模式输出预算",
+      "state": "100644:6f135558653fc915fe3c6f0715e3710aeebe5ded"
+    },
+    {
+      "path": "ask-result.ts",
+      "reason": "按模式投影与校验，按澄清优先规则生成状态和摘要",
+      "state": "100644:45e291eb5f26083f87de1c79c4d8c7f8b2b451e4"
+    },
+    {
+      "path": "ask-state.ts",
+      "reason": "隔离表单切换、选择和放弃保护",
+      "state": "100644:c9a49075896ce7f4b0f1f5bbc7c976b2453e2615"
+    },
+    {
+      "path": "path-completion.tsx",
+      "reason": "按授权目录和文件服务隔离候选，区分候选焦点与编辑区",
+      "state": "100644:a384c2fa3574419daf58735bb043a5ae4614cc41"
+    },
+    {
+      "path": "path-query.ts",
+      "reason": "光标片段替换与异步过期结果清理",
+      "state": "100644:1f98774cf3513c76fe62b6b3a6e7515f664821d2"
+    },
+    {
+      "path": "test/ask-result.test.ts",
+      "reason": "契约边界、普通提交、澄清优先摘要及极值测试",
+      "state": "100644:47c078ca4bc12c2822a758e8f1ef02c833dfa9cc"
+    },
+    {
+      "path": "test/ask-state.test.ts",
+      "reason": "草稿、失败重试、放弃确认与双语目录、回退验证",
+      "state": "100644:023665f54f586813c05e6a82ee3e8eeeac8d0dd6"
+    },
+    {
+      "path": "test/path-query.test.ts",
+      "reason": "验证光标、纯路径与异步隔离",
+      "state": "100644:5ad9d13fd62c365ef647e02198c743fc4b9960d5"
+    },
+    {
+      "path": "server.ts",
+      "reason": "保留请求服务并注册原生工具开关值与持久化",
+      "state": "100644:58bfc49203d4ee036b3126e7b90ec69dcf4cbe25"
+    },
+    {
+      "path": "test/browser/settings.mjs",
+      "reason": "三级原生设置预填、覆盖、恢复及实际模型可用性",
+      "state": "100644:4b2b88addea8a113788b658a29b2ebacec9053e5"
+    },
+    {
+      "path": "test/settings-helper.ts",
+      "reason": "测试读取最近未隐藏的 Ask 设置",
+      "state": "100644:8f1973059bb29b5c4e1571df79cc3969f2bfa53f"
+    },
+    {
+      "path": "test/settings-probe.ts",
+      "reason": "临时模型观察当前系统段、可调用清单及等待中的工具撤下",
+      "state": "100644:807151df6da613ab62396d1a3e82cbd7dbb8185c"
+    },
+    {
+      "path": "test/tool-settings.test.ts",
+      "reason": "默认值、写权限、重启、继承与同级隔离测试",
+      "state": "100644:e426a889bf47bcdd0d39ce61850aa4c74a43fe3c"
+    },
+    {
+      "path": "tool-settings.ts",
+      "reason": "原生 AgentTools 声明及全局 Ask 种子",
+      "state": "100644:e36ce2f6955dfaaa3e20ceddaae77a85387d7661"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "reason": "单独记录本地首发、兼容性与切换步骤，保留上游记录",
+      "state": "100644:ef7f80b687e65e3c09ece88caa0559c77b5cdeaa"
+    }
+  ]
+}

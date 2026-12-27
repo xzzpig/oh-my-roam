@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { prepareUpstreams } from "./prepare-upstreams.mjs";
 import semver from "semver";
 import { checkVersion, publishLocal, registry } from "./release-publish.mjs";
 
@@ -214,6 +215,15 @@ function plan(args) {
   assert(items.length, "Empty versions.json");
   return items;
 }
+/** @param {() => void} [prepare] @param {() => void} [verify] */
+export function verifyRelease(
+  prepare = () => prepareUpstreams(),
+  verify = () => execFileSync("pnpm", ["verify"], { stdio: "inherit" }),
+) {
+  prepare();
+  verify();
+}
+
 if (import.meta.main) {
   const [mode, ...args] = process.argv.slice(2);
   assert(["check", "pack", "publish"].includes(mode));
@@ -232,8 +242,7 @@ if (import.meta.main) {
     );
     console.table(statuses);
   } else console.table(items);
-  if (mode === "publish")
-    execFileSync("pnpm", ["verify"], { stdio: "inherit" });
+  if (mode === "publish") verifyRelease();
   if (mode === "pack" || mode === "publish") {
     mkdirSync(output, { recursive: true });
     const file = join(output, "plan.json");
