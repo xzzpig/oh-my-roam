@@ -25,6 +25,8 @@ jobs:
     with:
       release: ${{ vars.NPM_AUTO_PUBLISH == 'true' && !inputs.dry_run }}
   publish:
+    outputs:
+      uploads: ${{ steps.publish.outputs.uploads }}
     needs: prepare
     if: vars.NPM_AUTO_PUBLISH == 'true' && !inputs.dry_run
     runs-on: ubuntu-24.04
@@ -43,7 +45,8 @@ jobs:
         with:
           name: verified-${{ github.sha }}
           path: artifacts/release
-      - run: node scripts/release-publish.mjs publish
+      - id: publish
+        run: node scripts/release-publish.mjs publish
         env:
           NPM_AUTO_PUBLISH: ${{ vars.NPM_AUTO_PUBLISH }}
   tag:
@@ -64,4 +67,5 @@ jobs:
           path: artifacts/release
       - run: node scripts/release-publish.mjs tag
         env:
+          ACCEPTED_UPLOADS: ${{ needs.publish.outputs.uploads }}
           NPM_AUTO_PUBLISH: ${{ vars.NPM_AUTO_PUBLISH }}

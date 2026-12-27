@@ -12,7 +12,7 @@ import {
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import semver from "semver";
-import { checkVersion, registry } from "./release-publish.mjs";
+import { checkVersion, publishLocal, registry } from "./release-publish.mjs";
 
 /** @param {string} file */
 const json = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -184,15 +184,30 @@ export async function checkRegistry(item, lookup) {
       `No published dependency: ${name}@${range}`,
     );
   }
-  checkVersion(item, await lookup(item.name));
+  const meta = await lookup(item.name);
+  checkVersion(item, meta);
+  return meta?.versions[item.version] ? "published" : "pending";
 }
-function plan() {
+/** @param {string[]} args @param {string[]} slugs */
+export function selectPlugins(args, slugs) {
+  if (!args.length) return slugs;
+  assert(
+    args.length === 2 && args[0] === "--only",
+    "Expected --only <plugin-slug>",
+  );
+  const slug = args[1];
+  assert(slugs.includes(slug), `Unknown plugin in versions.json: ${slug}`);
+  return [slug];
+}
+/** @param {string[]} args */
+function plan(args) {
   execFileSync(process.execPath, ["scripts/check-plugins.mjs"], {
     stdio: "inherit",
   });
   const versions = json("versions.json");
   assert(versions && !Array.isArray(versions));
-  const items = Object.entries(versions).map(([slug, v]) => {
+  const items = selectPlugins(args, Object.keys(versions)).map((slug) => {
+    const v = versions[slug];
     assert(typeof v === "string");
     return candidate(slug, v, join("plugins", slug));
   });
@@ -200,24 +215,32 @@ function plan() {
   return items;
 }
 if (import.meta.main) {
-  const mode = process.argv[2];
-  if (mode === "gate") {
+  const [mode, ...args] = process.argv.slice(2);
+  assert(["check", "pack", "publish"].includes(mode));
+  const items = plan(args);
+  if (mode === "check" || mode === "publish") {
     execFileSync("openspec", ["validate", "--all", "--strict"], {
       stdio: "inherit",
     });
     gate();
-    for (const item of plan()) await checkRegistry(item, registry);
-  } else {
-    assert(["plan", "pack"].includes(mode));
-    const items = plan();
-    console.table(items);
-    if (mode === "pack") {
-      mkdirSync(output, { recursive: true });
-      const file = join(output, "plan.json");
-      rmSync(file, { force: true });
-      const packed = await Promise.all(items.map(pack));
-      writeFileSync(file, JSON.stringify(packed, null, 2) + "\n");
-      console.log("Verified:", packed);
-    }
+    const statuses = await Promise.all(
+      items.map(async (item) => ({
+        name: item.name,
+        version: item.version,
+        status: await checkRegistry(item, registry),
+      })),
+    );
+    console.table(statuses);
+  } else console.table(items);
+  if (mode === "publish")
+    execFileSync("pnpm", ["verify"], { stdio: "inherit" });
+  if (mode === "pack" || mode === "publish") {
+    mkdirSync(output, { recursive: true });
+    const file = join(output, "plan.json");
+    rmSync(file, { force: true });
+    const packed = await Promise.all(items.map(pack));
+    writeFileSync(file, JSON.stringify(packed, null, 2) + "\n");
+    console.log("Verified:", packed);
+    if (mode === "publish") await publishLocal(packed);
   }
 }

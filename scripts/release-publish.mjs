@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /** @typedef {{slug:string,name:string,version:string,filename:string,integrity:string}} Entry */
@@ -86,8 +86,8 @@ function archive(item) {
   );
   return file;
 }
-/** @param {Entry} item */
-function publish(item) {
+/** @param {Entry} item @param {boolean} provenance */
+function publish(item, provenance) {
   execFileSync(
     "npm",
     [
@@ -96,7 +96,7 @@ function publish(item) {
       "--ignore-scripts",
       "--access=public",
       "--registry=https://registry.npmjs.org",
-      "--provenance",
+      ...(provenance ? ["--provenance"] : []),
     ],
     { stdio: "inherit" },
   );
@@ -118,14 +118,27 @@ function tag(item) {
   );
   git("push", "origin", `refs/tags/${name}`);
 }
-/** @param {Entry[]} items @param {'publish'|'tag'} mode
- * @param {{registry:typeof registry,readTag:typeof readTag,publish:typeof publish,tag:typeof tag}} io */
-export async function execute(items, mode, io) {
+/** @param {Entry[]} items @param {'publish'|'tag'|'local'} mode
+ * @param {{registry:typeof registry,readTag:typeof readTag,publish:typeof publish,tag:typeof tag}} io
+ * @param {string[]} accepted */
+export async function execute(items, mode, io, accepted = []) {
+  const uploads = [];
   const planned = await Promise.all(
-    items.map(async (item) => ({
-      item,
-      action: decide(item, await io.registry(item.name), io.readTag(item)),
-    })),
+    items.map(async (item) => {
+      const tagged = io.readTag(item);
+      // Only a successful upload of this exact artifact can stand in for a delayed CDN read.
+      if (mode === "tag" && accepted.includes(item.integrity)) {
+        assert(
+          tagged === null || tagged === item.integrity,
+          `Tag conflict: ${item.name}`,
+        );
+        return { item, action: tagged === null ? "tag" : "skip" };
+      }
+      return {
+        item,
+        action: decide(item, await io.registry(item.name), tagged),
+      };
+    }),
   );
   if (mode === "tag")
     assert(
@@ -133,17 +146,34 @@ export async function execute(items, mode, io) {
       "Missing npm release",
     );
   for (const { item, action } of planned) {
-    console.log(tagName(item), action);
-    if (mode === "publish" && action === "publish") {
-      io.publish(item);
-      assert.equal(
-        decide(item, await io.registry(item.name), null),
-        "tag",
-        "Publication not confirmed; rerun",
-      );
+    console.log(
+      tagName(item),
+      mode === "local" && action === "tag"
+        ? "skip (already published; missing Git tag)"
+        : action,
+    );
+    if ((mode === "publish" || mode === "local") && action === "publish") {
+      io.publish(item, mode === "publish");
+      const id = `${item.name}@${item.version}`;
+      const meta = await io.registry(item.name).catch(() => undefined);
+      if (meta?.versions[item.version]) {
+        decide(item, meta, null);
+        console.log(`${id}: npm integrity confirmed`);
+      } else {
+        console.warn(
+          `warning: ${id}: npm publish succeeded; registry confirmation pending (${meta === undefined ? "lookup failed" : "version not visible yet"})`,
+        );
+      }
+      uploads.push(item.integrity);
     }
     if (mode === "tag" && action === "tag") io.tag(item);
   }
+  return uploads;
+}
+/** @param {Entry[]} items */
+export async function publishLocal(items) {
+  for (const item of items) archive(item);
+  await execute(items, "local", { registry, readTag, publish, tag });
 }
 if (import.meta.main) {
   const mode = process.argv[2];
@@ -176,5 +206,15 @@ if (import.meta.main) {
     );
     archive(item);
   }
-  await execute(items, mode, { registry, readTag, publish, tag });
+  const accepted =
+    mode === "tag" ? JSON.parse(env.ACCEPTED_UPLOADS ?? "[]") : [];
+  assert(Array.isArray(accepted));
+  const uploads = await execute(
+    items,
+    mode,
+    { registry, readTag, publish, tag },
+    accepted,
+  );
+  if (mode === "publish" && env.GITHUB_OUTPUT)
+    appendFileSync(env.GITHUB_OUTPUT, `uploads=${JSON.stringify(uploads)}\n`);
 }

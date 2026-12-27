@@ -9,7 +9,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { candidate, checkFiles, checkRegistry, gate } from "./release.mjs";
+import {
+  candidate,
+  checkFiles,
+  checkRegistry,
+  gate,
+  selectPlugins,
+} from "./release.mjs";
 import { decide, execute } from "./release-publish.mjs";
 
 /** @param {import('node:test').TestContext} t */
@@ -109,7 +115,8 @@ test("archived changes pass, active change blocks even before its first task", (
 });
 test("registry gate fails closed on errors, missing dependencies and rollback", async () => {
   const entry = { ...item, dependencies: {} };
-  await checkRegistry(entry, async () => null);
+  assert.equal(await checkRegistry(entry, async () => null), "pending");
+  assert.equal(await checkRegistry(entry, async () => published), "published");
   await assert.rejects(
     checkRegistry(entry, async () => {
       throw Error("HTTP 503");
@@ -153,7 +160,7 @@ test("normal release, retry after missing tag, idempotent replay", async (t) => 
   await execute([item], "tag", io);
   assert.deepEqual(io.calls, { published: 1, tagged: 1 });
 });
-test("failed or unconfirmed upload cannot cause tagging", async () => {
+test("failed upload cannot cause tagging", async () => {
   const io = fixture();
   await assert.rejects(
     execute([item], "publish", {
@@ -163,10 +170,6 @@ test("failed or unconfirmed upload cannot cause tagging", async () => {
       },
     }),
     /refused/,
-  );
-  await assert.rejects(
-    execute([item], "publish", { ...io, publish: () => {} }),
-    /not confirmed/,
   );
   await assert.rejects(execute([item], "tag", io), /Missing npm/);
   assert.equal(io.calls.tagged, 0);
@@ -226,4 +229,131 @@ test("retry checks current stable versions for the whole batch before uploading"
     ),
     "publish",
   );
+});
+
+test("only accepts one exact release slug, never falls back to all on bad arguments", () => {
+  const slugs = ["sample", "other"];
+  assert.deepEqual(selectPlugins([], slugs), slugs);
+  assert.deepEqual(selectPlugins(["--only", "other"], slugs), ["other"]);
+  for (const args of [
+    ["--only"],
+    ["--only", ""],
+    ["--only", "missing"],
+    ["--only", "../sample"],
+    ["--only", "sample", "--only", "other"],
+    ["--dry-run"],
+    ["--force"],
+    ["sample"],
+  ])
+    assert.throws(() => selectPlugins(args, slugs));
+});
+
+test("local publish skips OIDC and tags, confirms integrity and is idempotent", async () => {
+  const io = fixture();
+  await execute([item], "local", {
+    ...io,
+    publish: (candidate, provenance) => {
+      assert.equal(candidate, item);
+      assert.equal(provenance, false);
+      io.publish();
+    },
+  });
+  await execute([item], "local", io);
+  assert.deepEqual(io.calls, { published: 1, tagged: 0 });
+  const ci = fixture();
+  await execute([item], "publish", {
+    ...ci,
+    publish: (_, provenance) => {
+      assert.equal(provenance, true);
+      ci.publish();
+    },
+  });
+});
+
+test("local batch refuses conflicts and rollback before uploading any package", async () => {
+  const first = { ...item, name: "first", slug: "first" };
+  const io = fixture();
+  for (const candidate of [
+    { ...item, integrity: "different" },
+    { ...item, version: "0.0.9" },
+  ]) {
+    await assert.rejects(
+      execute([first, candidate], "local", {
+        ...io,
+        registry: async (key) => (key === name ? published : null),
+      }),
+      /version conflict|rollback/,
+    );
+  }
+  assert.deepEqual(io.calls, { published: 0, tagged: 0 });
+});
+
+test("accepted uploads warn once without polling and continue the batch", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const second = {
+    ...item,
+    name: "second",
+    slug: "second",
+    integrity: "sha512-second",
+  };
+  for (const mode of /** @type {const} */ (["local", "publish"])) {
+    const io = fixture();
+    let reads = 0;
+    const uploads = await execute([item, second], mode, {
+      ...io,
+      registry: async (name) => {
+        reads++;
+        if (io.calls.published && name === second.name) throw Error("offline");
+        return null;
+      },
+    });
+    assert.equal(reads, 4);
+    assert.deepEqual(io.calls, { published: 2, tagged: 0 });
+    assert.deepEqual(uploads, [item.integrity, second.integrity]);
+    await execute(
+      [item, second],
+      "tag",
+      { ...io, registry: async () => null },
+      uploads,
+    );
+    assert.equal(io.calls.tagged, 2);
+  }
+  assert.equal(warn.mock.callCount(), 4);
+  for (const call of warn.mock.calls)
+    assert.match(String(call.arguments[0]), /registry confirmation pending/);
+});
+test("only accepted artifacts bypass delayed registry reads, not conflicting tags", async () => {
+  const io = fixture();
+  await assert.rejects(execute([item], "tag", io, ["other"]), /Missing npm/);
+  await assert.rejects(
+    execute([item], "tag", { ...io, readTag: () => "different" }, [
+      item.integrity,
+    ]),
+    /Tag conflict/,
+  );
+  await assert.rejects(
+    execute([item], "local", {
+      ...io,
+      registry: async () => {
+        throw Error("offline");
+      },
+    }),
+    /offline/,
+  );
+  assert.deepEqual(io.calls, { published: 0, tagged: 0 });
+});
+test("visible digest conflict after upload stops the batch", async () => {
+  const io = fixture();
+  await assert.rejects(
+    execute(
+      [
+        { ...item, integrity: "different" },
+        { ...item, name: "second" },
+      ],
+      "publish",
+      io,
+    ),
+    /version conflict/,
+  );
+  assert.deepEqual(io.calls, { published: 1, tagged: 0 });
 });
