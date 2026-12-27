@@ -1,0 +1,8 @@
+{
+  "name": "xzzpig.continue",
+  "title": "Continue",
+  "description": "Continue an interrupted main conversation without adding a prompt.",
+  "version": "0.1.0",
+  "default": "on",
+  "requires": ["pi.transcript", "pi.sessions", "pi.harness"]
+}

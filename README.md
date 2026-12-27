@@ -8,6 +8,7 @@
 | ------------------------------------------ | ----------------------------------------------------------------------------------- |
 | [AxonHub](plugins/axonhub/README.md)       | 自动发现可用模型，自定义模型参数，从 Pi 导入已有配置，或让 Agent 帮你补齐缺失设置。 |
 | [Ask](plugins/ask/README.md)               | 在会话或收件箱中回答结构化问卷，添加备注并请求解释。                                |
+| [Continue](plugins/continue/README.md)     | 主会话中断后点击继续，无需额外发送一条消息。                                        |
 | [Public URL](plugins/public-url/README.md) | 通过环境变量为 Roam 授权一个 HTTPS 域名。                                           |
 
 ## 开始使用
