@@ -1,11 +1,21 @@
-# oh-my-roam 维护约定
+# oh-my-roam 仓库维护约定
 
-从仓库根目录按 [README](README.md) 启动环境。开发前按任务阅读对应技能：
+此处适用于整个 Pi Roam 工作区。先检查工作树，只修改当前任务所需文件，保留已有暂存和未暂存改动。
 
-- [插件开发](.agents/skills/roam-plugin-maintainer/SKILL.md)：使用 Roam manifest 与 facet，不注册 Pi coding-agent 扩展。
-- [上游导入与同步](.agents/skills/roam-upstream-subtree/SKILL.md)：按[上游操作手册](docs/upstream.md)执行，记录留在 subtree 外。
-- [二开差异](.agents/skills/roam-fork-divergence/SKILL.md)：保留上游许可证与来源，最小化上游文件改动，逐项审核差异。
+## 按任务定位
 
-`plugins/*` 是插件，`packages/*` 是库。创建或更新包前阅读[命名与身份规范](docs/naming.md)，插件默认 `xzzpig.<name>`，只有显式 replacement 才保留上游 ID。以 `subtrees/*.json` 判断上游来源。不要添加虚假上游记录、凭据、生成状态或未经请求的宿主源码。不要擅自提交、推送或发布，尤其注意 subtree add/merge 会产生本地提交。
+- 插件发布准备、npm 发布和标签恢复：[发布技能](.agents/skills/roam-publish/SKILL.md)。
+- `plugins/`：Roam 插件，相关流程见[插件开发技能](.agents/skills/roam-plugin-maintainer/SKILL.md)。
+- `packages/`：共享库。创建或更新任何工作区包前阅读[命名与身份规范](docs/naming.md)。
+- `scripts/` 和 `env/`：仓库检查、开发实例及环境初始化。`openspec/` 存放功能规格和变更计划。
+- 以 `subtrees/*.json` 判断上游来源。导入和同步前阅读[上游技能](.agents/skills/roam-upstream-subtree/SKILL.md)及[操作手册](docs/upstream.md)；修改派生代码或排查差异时阅读[二开技能](.agents/skills/roam-fork-divergence/SKILL.md)。保留来源、许可证与署名，不虚构记录。
 
-交付前运行 `pnpm verify` 并说明未验证项。长期文档放 `docs/`，临时证据放忽略的 `artifacts/`；不要将一次性日志写入仓库文档。
+## 工作与交付
+
+从根目录按[开发环境指南](docs/development.md)进入环境。按需运行 `direnv exec . pnpm install --frozen-lockfile`；联调使用 `pnpm dev` 的独立实例，不操作默认实例。先验证改动涉及的行为，交付前运行 `pnpm verify`，报告失败和未验证项。
+
+未经明确授权不提交、推送、发布或引入宿主源码。注意 `git subtree add/merge` 会产生本地提交。不要纳入凭据、登录链接、运行数据或生成状态。
+
+## 文档归属
+
+README 面向人类用户，贡献入口在 [CONTRIBUTING.md](CONTRIBUTING.md)。长期操作说明写入 `docs/`，维护指令放在适用目录的 `AGENTS.md`，专项流程留在技能文件中。临时验证材料脱敏后放在被忽略的 `artifacts/`，不要把一次性日志写进长期文档。

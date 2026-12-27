@@ -62,7 +62,7 @@ git subtree merge --prefix="$prefix" --squash "$target"
 
 ## 记录并验证
 
-按[命名与身份规范](naming.md)修改本地 npm 包名。插件 fork 从原始提交读取 `plugin.json.name`，在记录中写入 `identity`，默认 independent，只有作为同 ID 替代品才选 replacement。库删除模板中的 identity。核对 ID 引用、双清单版本及默认关闭设置；在同步清单中记录需要重新应用的身份调整。
+按[命名与身份规范](naming.md)修改本地 npm 包名。插件 fork 从原始提交读取 `plugin.json.name`，在记录中写入 `identity`，默认 independent，只有作为同 ID 替代品才选 replacement。库删除模板中的 identity。核对 ID 引用、双清单版本，并按插件实际行为复核默认启用状态；在同步清单中记录需要重新应用的身份调整。
 
 1. 首次复制 [模板](../subtrees/template.json.example) 到 `subtrees/<name>.json`。按[字段说明](../subtrees/AGENTS.md)填写或更新来源、原始 SHA、时间（`date -u +%FT%TZ`）和维护清单。整仓删除 upstreamPath。许可证和署名随代码保留；将准确的导入路径加入根 `.prettierignore`，不要重新格式化上游文件。
 2. `pnpm check:upstreams` 校验记录；`direnv reload` 重新加载。若导入引入依赖，审查后运行 `pnpm install`，核对根锁文件。

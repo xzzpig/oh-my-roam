@@ -27,6 +27,24 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  plugins/axonhub:
+    devDependencies:
+      '@earendil-works/elanor-react':
+        specifier: 0.3.0
+        version: 0.3.0(@earendil-works/design-tokens@0.2.3)(@types/react@19.2.14)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@earendil-works/pi-roam':
+        specifier: 1.11.0
+        version: 1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)
+      '@types/node':
+        specifier: 26.0.0
+        version: 26.0.0
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
 packages:
 
   '@anthropic-ai/sdk@0.129.0':

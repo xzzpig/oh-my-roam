@@ -129,7 +129,11 @@ test("workspace naming, manifest agreement and fork identities", (t) => {
   json(manifestFile, { ...manifest, version: "0.1.1" });
   assert.match(check().stderr, /version must match/);
   json(manifestFile, { ...manifest, default: "on" });
-  assert.match(check().stderr, /default off/);
+  pass();
+  for (const value of [undefined, true, "auto"]) {
+    json(manifestFile, { ...manifest, default: value });
+    assert.match(check().stderr, /expected default on or off/);
+  }
   const upstreamPluginName = "acme.sessions";
   const upstream = { ...manifest, name: upstreamPluginName };
   json(manifestFile, upstream);

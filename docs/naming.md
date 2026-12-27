@@ -37,7 +37,14 @@
 }
 ```
 
-至少提供一个顶层 facet，见[开发指南](../README.md#添加插件)。若有 `plugin.ts`，用一个顶层变量直接调用 `plugin()`，参数为与 `plugin.json.name` 一致的字符串字面值。不要从 npm 包名或展示名动态计算 ID。
+**按插件启用后的实际行为选择默认状态**，在 `plugin.json` 中显式填写 `default`。上面的 `off` 只是示例。自研和上游派生插件都按此判断：
+
+- `"on"`：启用后只是提供可选能力，由用户主动配置或调用。例如，模型提供商插件只注册连接入口，用户添加连接后才访问外部服务。
+- `"off"`：启用本身就会改变现有工作流、替换其他能力、启动后台任务或产生费用时，优先让用户主动开启。
+
+在插件 README 中说明默认状态及启用后的影响。仓库检查和发布检查只校验 `on` / `off` 取值，不按插件名称推断。
+
+至少提供一个顶层 facet，见[开发指南](../CONTRIBUTING.md#添加插件)。若有 `plugin.ts`，用一个顶层变量直接调用 `plugin()`，参数为与 `plugin.json.name` 一致的字符串字面值。不要从 npm 包名或展示名动态计算 ID。
 
 ```ts
 import { plugin } from "@earendil-works/pi-roam/v1";
@@ -62,4 +69,4 @@ npm 包名一律按本地短名推导。保留上游来源、许可证和署名�
 - `independent`（默认选择）：新 ID 按自研规则生成，且不同于原 ID。检查 `requires`、资源名、导出的契约以及持久化数据是否需要迁移。
 - `replacement`（明确替代上游时）：把上述 `strategy` 改为 `replacement`，`pluginName`、本地清单及 maker 都使用 `acme.sessions`。不要同时启用原版；保留 ID 不代表数据结构兼容。
 
-`pnpm check:plugins` 检查本地命名、版本、默认关闭、入口和身份一致性。`pnpm check:upstreams` 校验记录；`pnpm audit:fork-divergence` 从原始提交（含可选 `upstreamPath`）读取 `plugin.json` 核实上游名称。完整检查运行 `pnpm verify`，含官方离线检查。缺少上游提交时按[同步手册](upstream.md)获取基线。
+`pnpm check:plugins` 检查本地命名、版本、默认启用状态、入口和身份一致性。`pnpm check:upstreams` 校验记录；`pnpm audit:fork-divergence` 从原始提交（含可选 `upstreamPath`）读取 `plugin.json` 核实上游名称。完整检查运行 `pnpm verify`，含官方离线检查。缺少上游提交时按[同步手册](upstream.md)获取基线。

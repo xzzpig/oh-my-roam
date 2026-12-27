@@ -34,6 +34,7 @@ function* workspace(group) {
     if (slug.startsWith(".") || slug === "node_modules") continue;
     const dir = join(group, slug);
     if (group === "packages" && entry.isFile()) continue;
+    if (group === "plugins" && slug === "AGENTS.md" && entry.isFile()) continue;
     assert(
       entry.isDirectory() && shortName.test(slug),
       dir + ": expected kebab-case directory",
@@ -134,7 +135,10 @@ for (const { dir, slug, pkg } of workspace("plugins")) {
       file + ": invalid " + key,
     );
   }
-  assert.equal(manifest.default, "off", file + ": expected default off");
+  assert(
+    manifest.default === "on" || manifest.default === "off",
+    `${file}: expected default on or off`,
+  );
   assert(
     Array.isArray(requires) &&
       requires.every(validName) &&

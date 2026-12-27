@@ -3,7 +3,10 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
+  writeFileSync,
   readlinkSync,
+  renameSync,
   rmSync,
   symlinkSync,
   unlinkSync,
@@ -14,29 +17,80 @@ import { join, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const data = join(root, ".roam");
 const plugins = join(data, "plugins");
-const link = join(plugins, "oh-my-roam");
+const managed = join(data, ".oh-my-roam-links.json");
 const bin = process.env.ROAM_DEV_BIN || join(root, "node_modules/.bin/pi-roam");
 
-function populated() {
-  return readdirSync(join(root, "plugins"), { withFileTypes: true }).some(
-    (entry) => !entry.name.startsWith(".") && entry.isDirectory(),
+function checkDirectories() {
+  for (const path of [data, plugins]) {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
+      throw new Error(`Refusing linked directory: ${path}`);
+  }
+}
+
+const slug = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+function workspacePlugins() {
+  const source = join(root, "plugins");
+  return new Set(
+    readdirSync(source, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          slug.test(entry.name) &&
+          lstatSync(join(source, entry.name, "plugin.json"), {
+            throwIfNoEntry: false,
+          })?.isFile(),
+      )
+      .map((entry) => entry.name),
   );
 }
 
-// Chord discovers repositories under the instance's own plugin root. A folder
-// source install would refuse the workspace because it contains that root.
-function syncLink() {
+// Keep the host outside each Chord repository. Track only links we created:
+// an existing link can have the right target without belonging to this script.
+function syncLinks() {
+  checkDirectories();
   mkdirSync(plugins, { recursive: true, mode: 0o700 });
-  const existing = lstatSync(link, { throwIfNoEntry: false });
+  const state = lstatSync(managed, { throwIfNoEntry: false });
+  if (state && (!state.isFile() || state.nlink !== 1))
+    throw new Error(`Invalid link record: ${managed}`);
+  const names = state ? JSON.parse(readFileSync(managed, "utf8")) : [];
   if (
-    existing &&
-    (!existing.isSymbolicLink() || readlinkSync(link) !== "../..")
-  ) {
-    throw new Error(`Refusing to replace ${link}`);
+    !Array.isArray(names) ||
+    names.some((n) => typeof n !== "string" || !slug.test(n))
+  )
+    throw new Error(`Invalid link record: ${managed}`);
+  const owned = new Set(names);
+  const wanted = workspacePlugins();
+  const legacy = "oh-my-roam";
+  const remove = [],
+    create = [];
+  // Preflight the whole migration before removing the legacy repository.
+  for (const name of new Set([legacy, ...owned, ...wanted])) {
+    const path = join(plugins, name);
+    const entry = lstatSync(path, { throwIfNoEntry: false });
+    const target = entry?.isSymbolicLink() ? readlinkSync(path) : undefined;
+    const expected = `../../plugins/${name}`;
+    const old = name === legacy && target === "../..";
+    if (entry && !old && target !== expected)
+      throw new Error(`Refusing to replace ${path}`);
+    if (old || (entry && owned.has(name) && !wanted.has(name)))
+      remove.push(path);
+    if (!wanted.has(name)) owned.delete(name);
+    else if (!entry || old) {
+      create.push({ path, expected });
+      owned.add(name);
+    }
   }
-  if (populated()) {
-    if (!existing) symlinkSync("../..", link, "dir");
-  } else if (existing) unlinkSync(link);
+  for (const path of remove) unlinkSync(path);
+  for (const { path, expected } of create) symlinkSync(expected, path, "dir");
+  const next = JSON.stringify([...owned]);
+  if (next === JSON.stringify(names)) return;
+  const temporary = `${managed}.${crypto.randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporary, next, { mode: 0o600, flag: "wx" });
+    renameSync(temporary, managed);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
 }
 
 /** @param {string[]} args */
@@ -72,7 +126,7 @@ function watchSources() {
     }
     applying = true;
     try {
-      syncLink();
+      syncLinks();
       console.log("[roam] Applying workspace changes…");
       if (await run(["apply", "--dir", data])) {
         console.error(
@@ -121,16 +175,13 @@ async function main() {
     throw new Error("This command targets .roam/ only");
   if (args[0] === "plugin" && args[1] === "check") {
     // Offline check does not accept --dir.
-    if (action !== "cli" && !populated()) {
+    if (action !== "cli" && workspacePlugins().size === 0) {
       console.log("No workspace plugins; skipping official plugin check.");
       return 0;
     }
     return run(args);
   }
-  for (const path of [data, plugins]) {
-    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
-      throw new Error(`Refusing linked directory: ${path}`);
-  }
+  checkDirectories();
   if (action === "reset") {
     if (rest.length !== 1 || rest[0] !== "--confirm")
       throw new Error(
@@ -152,7 +203,7 @@ async function main() {
     ["server", "start", "restart", "apply"].includes(args[0]) ||
     !args.length
   ) {
-    syncLink();
+    syncLinks();
     if (args[0] !== "apply" && !args.includes("--port"))
       args.push("--port", process.env.ROAM_DEV_PORT || "8800");
   }

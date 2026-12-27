@@ -1,0 +1,101 @@
+.settings,
+.panel {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  align-self: stretch;
+  overflow-wrap: anywhere;
+  color: var(--semantic-color-text-primary);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantic-dimension-space-gap-small);
+}
+.panel > *,
+.settings > * {
+  min-inline-size: 0;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--semantic-dimension-space-gap-small);
+}
+.views {
+  align-self: center;
+  max-inline-size: 100%;
+}
+.views > * {
+  min-inline-size: 0;
+  white-space: normal;
+}
+.code {
+  margin: 0;
+  padding: var(--semantic-dimension-space-gap-medium);
+  max-block-size: 45dvh;
+  overflow: auto;
+  background: var(--semantic-color-background-surface);
+  border: var(--semantic-dimension-border-width-default) solid
+    var(--semantic-color-border-secondary);
+  border-radius: var(--semantic-dimension-radius-medium);
+}
+.code:focus-visible {
+  outline: var(--semantic-dimension-border-width-focus-ring) solid
+    var(--semantic-color-focus-ring);
+}
+.diff {
+  color: var(--semantic-color-text-secondary);
+  padding-block: var(--semantic-dimension-space-gap-small);
+  display: grid;
+  gap: var(--semantic-dimension-space-gap-x-small);
+  grid-template-columns: minmax(0, 1fr);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.model {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--semantic-dimension-space-gap-small);
+  border-block-end: var(--semantic-dimension-border-width-small) solid
+    var(--semantic-color-border-secondary);
+}
+.model .details {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-inline-size: 0;
+  block-size: auto;
+  padding: var(--semantic-dimension-space-padding-x-small)
+    var(--semantic-dimension-space-padding-small);
+  font: var(--semantic-typography-ui-primary);
+  color: var(--semantic-color-text-primary);
+}
+.details > svg {
+  grid-column: 3;
+  color: var(--semantic-color-text-secondary);
+}
+.model > [role="switch"] {
+  grid-column: 2;
+  grid-row: 1;
+  z-index: 1;
+}
+.lines {
+  display: grid;
+  min-inline-size: 0;
+  text-align: start;
+}
+.lines > span,
+.meta > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  display: flex;
+  gap: var(--semantic-dimension-space-gap-x-small);
+  color: var(--semantic-color-text-secondary);
+  font: var(--semantic-typography-ui-secondary);
+}

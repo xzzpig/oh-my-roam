@@ -32,6 +32,10 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.json && pnpm --filter './plugins/*' --filter './packages/*' --if-present run typecheck",
     "test": "node --test scripts/*.test.mjs && pnpm --filter './plugins/*' --filter './packages/*' --if-present run test",
+    "test:release": "node --test scripts/release.test.mjs",
+    "release:plan": "node scripts/release.mjs plan",
+    "release:pack": "node scripts/release.mjs pack",
+    "release:gate": "node scripts/release.mjs gate",
     "verify": "pnpm check:plugins && pnpm dev:check && pnpm check:upstreams && pnpm audit:fork-divergence && pnpm format:check && pnpm typecheck && pnpm test"
   },
   "devDependencies": {

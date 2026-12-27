@@ -1,0 +1,78 @@
+# 开发环境与本地联调
+
+## 安装依赖
+
+需要启用 `nix-command` 和 `flakes` 的 Nix，以及已接入 shell 的 direnv。在仓库根目录操作：
+
+```bash
+direnv allow
+direnv exec . pnpm install --frozen-lockfile
+direnv exec . pnpm verify
+```
+
+环境加载后可省略 `direnv exec .`。`flake.lock` 锁定 nixpkgs，开发 shell 提供 Node.js 26.15.1、pnpm 11.29.1、Git（含 subtree）、jq 和 jsonschema-cli。`pnpm install` 安装锁定的开发宿主，进入目录不会启动服务。`nix develop` 可单独进入工具环境，但不会执行 .envrc 的上游配置步骤。
+
+## 启动本地实例
+
+加载开发环境、安装依赖后，在仓库根目录直接启动：
+
+```bash
+pnpm dev
+```
+
+默认使用仓库的 `node_modules/.bin/pi-roam`，无需另装宿主。若之前设置过临时路径，先在各终端执行 `unset ROAM_DEV_BIN`。只有测试其他宿主时才需要把 `ROAM_DEV_BIN` 设为可执行文件的绝对路径，并在相关终端保持一致。更换宿主前先停止旧实例。
+
+在另一个终端进入仓库根目录，加载同一环境并检查插件状态：
+
+```bash
+pnpm dev:plugins
+```
+
+打开启动终端给出的链接，在插件页核对目标插件的实际状态。若未启用，可在页面开启，或用 `pnpm roam plugin on <插件 ID>`（ID 取自 `plugin.json` 的 `name`，不是目录名）。按 `plugins/<短名>/README.md` 完成配置和试用。
+
+默认访问地址为 `127.0.0.1:8800`。登录链接仅供本人使用。另一个 worktree 可用 `pnpm dev --port 0` 分配空闲端口，或指定 `ROAM_DEV_PORT=8801 pnpm dev`。
+
+实例使用本仓库的 `.roam/` 保存配置、会话、缓存和日志。它与默认实例分开，但不是安全沙箱，只加载可信代码。官方宿主还会在旁边创建 `..roam.secrets-key-*/`，两者都已忽略。不要提交、分享或随意移走这些文件。
+
+脚本把每个含 `plugin.json` 的 `plugins/<短名>/` 目录单独挂载。链接为 `.roam/plugins/<短名> -> ../../plugins/<短名>`。这样 Chord 直接读取插件源码，而仓库内的宿主位于插件目录之外。没有插件也能启动；无需运行 `plugin install .`。
+
+从旧版切换时，先停止旧的监听进程，再运行 `pnpm dev`。脚本自动移除目标恰为 `../..` 的旧链接 `.roam/plugins/oh-my-roam`，不需要重置实例。`.roam/.oh-my-roam-links.json` 记录脚本创建的链接，清理时还会核对目标。不要手动编辑记录；已有的同目标链接可复用，但不会被脚本接管。
+
+### 链接同步中断时
+
+先停止监听和开发实例，备份归属记录。用 `ls -la .roam/plugins` 和 `readlink .roam/plugins/<短名>` 对照 `plugins/` 中的清单。记录通过同目录临时文件原子替换，但链接变更和记录写入不是同一笔操作。
+
+- 如果记录损坏，优先恢复已核实的备份；没有可靠备份时，把损坏记录移出 `.roam/` 留存。已有链接不会因此自动成为脚本管理的链接。
+- 若新增链接未记入记录，或改名后仍有旧链接，仅在确认是脚本创建且目标仍为 `../../plugins/<短名>` 时，才用 `unlink .roam/plugins/<短名>` 移除链接本身，再运行 `pnpm dev` 重新同步。保留人工链接、来源不明的条目和目标已变的链接；如有冲突，先与创建者核对。无需重置实例。
+
+## 热加载与实例管理
+
+- 默认监听 `plugins/` 和 `packages/`，变更合并后串行执行官方 `apply`。自动或手动应用前都会同步插件链接，支持新增、删除和重命名。修改依赖后运行 `pnpm install`，按需重启。
+- `pnpm dev --no-watch` 关闭监听；`pnpm dev:apply` 手动应用。应用失败时修复报错后重试。
+- `pnpm dev:status`、`pnpm dev:plugins` 查看状态。可用 `pnpm roam plugin on <name>` 启用，`pnpm roam paths --json` 核对路径。实例命令自动绑定本仓库，拒绝额外的 `--pi` 或 `--dir`。
+- Ctrl+C 或 `pnpm dev:stop` 停止。或用 `pnpm dev:restart` 由官方 CLI 在后台重启（不带文件监听）；要恢复监听，请停止后再运行 `pnpm dev`。
+- `pnpm dev:reset --confirm` 先停止再删除整个 `.roam/`，包括会话和手工保存的配置，不删除源码和旁边的密钥目录。
+
+## 验证与排错
+
+`pnpm verify` 顺序执行：
+
+- `pnpm check:plugins`：集合路径、插件和共享库命名、版本、fork 身份、manifest 与顶层入口。
+- `pnpm dev:check`：官方离线 `plugin check .`；空集合明确跳过。
+- `pnpm check:upstreams`：只读检查上游记录和已有 remote。详见[上游操作手册](upstream.md)。
+- `pnpm audit:fork-divergence`：核对工作树与本地上游提交；新 clone 有 fork 时需先显式获取基线。
+- `pnpm format:check`：Prettier 检查。导入 fork 时单独排除对应目录。
+- `pnpm typecheck`、`pnpm test`：检查仓库脚本，运行隔离 Git 测试及 workspace 包已提供的同名脚本。无子包时 pnpm 提示未匹配项目属正常。
+
+### 常见问题
+
+- **提示 `Refusing to replace`**：检查报错路径。同名文件、目录或指向其他目标的链接不会被覆盖。确认归属后自行移走冲突项，再启动或运行 `pnpm dev:apply`。不要用重置命令处理链接冲突。
+- **离线检查通过，但启用后构建失败**：检查 `.roam/plugins/` 中的相对链接和实际构建日志，确认没有把整个仓库挂载为插件。若提示依赖解析到 `node_modules` 之外，核对运行依赖的安装位置；逐插件挂载不能解决所有工作区共享库的路径限制。
+- **改完依赖仍提示需要安装**：热加载不会自动安装依赖。回到仓库根目录运行 `pnpm install`，停止并重新启动实例。
+
+## 宿主版本与插件发现
+
+核对版本为 [@earendil-works/pi-roam 1.11.0](https://www.npmjs.com/package/@earendil-works/pi-roam/v/1.11.0)（`engines.node >=26.15.1`）及其 Chord 依赖：
+
+- [repository-discovery.js](https://unpkg.com/@earendil-works/pi-roam@1.11.0/dist/src/repository-discovery.js) 将仓库交给 [Chord discover.js](https://unpkg.com/@earendil-works/chord@1.11.0/dist/node/plugins/discover.js)。开发实例逐插件发现；仓库级离线检查则由根 `package.json` 的 `chord.plugins: ["plugins/*"]` 决定插件目录；pnpm workspace 本身不注册插件。列表匹配的目录必须直接包含 facet，集合为空时宿主会报告未发现插件。
+- [plugin-manifest.js](https://unpkg.com/@earendil-works/pi-roam@1.11.0/dist/src/plugin-manifest.js) 与 [staging.js](https://unpkg.com/@earendil-works/pi-roam@1.11.0/dist/src/plugin-sources/staging.js) 定义清单和安装期限制。升级时复核，勿直接套用 Pi 扩展规范。

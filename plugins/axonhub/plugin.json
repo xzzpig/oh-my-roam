@@ -1,0 +1,8 @@
+{
+  "name": "xzzpig.axonhub",
+  "title": "AxonHub",
+  "description": "Discover and use chat models from AxonHub.",
+  "version": "0.1.0",
+  "default": "on",
+  "requires": ["pi.providers", "pi.auth", "pi.secrets"]
+}
