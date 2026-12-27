@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -21,16 +21,30 @@ import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import { test } from "node:test";
 
+/** @param {()=>boolean} ready */
+async function until(ready) {
+  for (let i = 0; i < 100; i++) {
+    if (ready()) return;
+    await wait(50);
+  }
+  assert.fail("watch timeout");
+}
+
 /** @param {import("node:test").TestContext} t */
 function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "roam-dev-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const dir of ["scripts", "plugins", "packages"])
     mkdirSync(join(root, dir));
+  execFileSync("git", ["init", "-q", root]);
   const entry = join(root, "scripts/roam-dev.mjs");
   copyFileSync("scripts/roam-dev.mjs", entry);
   const bin = join(root, "host");
-  writeFileSync(bin, '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
+  writeFileSync(
+    bin,
+    '#!/bin/sh\nif [ "$1" = status ]; then echo "not running"; exit 1; fi\nprintf "%s\\n" "$@"\n',
+    { mode: 0o755 },
+  );
   /** @param {...string} args */
   const run = (...args) =>
     spawnSync(process.execPath, [entry, ...args], {
@@ -145,7 +159,9 @@ test("default workspace host watches additions, renames and deletions before app
   writeFileSync(
     join(bin, "pi-roam"),
     `#!/bin/sh
-if [ "$1" = server ]; then
+if [ "$1" = status ]; then
+  echo "not running"; exit 1
+elif [ "$1" = server ]; then
   echo ready > started
   while [ ! -e done ]; do sleep 0.05; done
 elif [ "$1" = apply ]; then
@@ -161,14 +177,6 @@ fi
     stdio: "inherit",
   });
   const exited = once(child, "exit");
-  /** @param {()=>boolean} ready */
-  async function until(ready) {
-    for (let i = 0; i < 100; i++) {
-      if (ready()) return;
-      await wait(50);
-    }
-    assert.fail("watch timeout");
-  }
   const applied = join(root, "applied");
   /** @param {string} line */
   const seen = (line) =>
@@ -221,4 +229,237 @@ test("failed record replacement preserves old data and manual links", (t) => {
   rmSync(manual, { recursive: true });
   assert.equal(run("apply").status, 0);
   assert.equal(readlinkSync(join(links, "manual")), "../../plugins/manual");
+});
+
+/** @param {import("node:test").TestContext} t */
+function worktrees(t) {
+  const { root, data, links, add } = fixture(t);
+  const other = join(root, "feature tree");
+  execFileSync(
+    "git",
+    ["worktree", "add", "-q", "--orphan", "-b", "feature", other],
+    { cwd: root },
+  );
+  for (const dir of ["scripts", "plugins/local", "packages"])
+    mkdirSync(join(other, dir), { recursive: true });
+  copyFileSync(
+    join(root, "scripts/roam-dev.mjs"),
+    join(other, "scripts/roam-dev.mjs"),
+  );
+  add("local");
+  add("main-only");
+  writeFileSync(join(other, "plugins/local/plugin.json"), "{}");
+  // Stand in for Pi Roam, including background starts without a watcher.
+  for (const cwd of [root, other]) {
+    mkdirSync(join(cwd, "node_modules/.bin"), { recursive: true });
+    writeFileSync(
+      join(cwd, "node_modules/.bin/pi-roam"),
+      `#!/bin/sh
+command=$1
+case "$command" in --help|--version) echo "$command"; exit 0;; esac
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --port) shift; port=$1;;
+    --wait) shift; grace=$1;;
+    --dir) shift; dir=$1;;
+  esac
+  shift
+done
+[ -n "$dir" ] || exit 2
+[ "$command" = status ] || echo "$0 $command $dir"
+case "$command" in
+  status) if [ ! -e "$dir/running" ]; then echo 'not running'; exit 1; fi;;
+  server|start|restart)
+    if [ "$command" = restart ]; then
+      [ "$grace" != invalid ] || exit 2
+      echo "$grace" > "$dir/grace"
+      rm -f "$dir/running"
+      while [ -e "$dir/.oh-my-roam-server" ]; do sleep 0.03; done
+    fi
+    echo "$PWD:$port" > "$dir/running"
+    if [ "$command" = server ]; then
+      while [ -e "$dir/running" ]; do sleep 0.03; done
+    fi;;
+  stop) [ ! -f "$dir/fail-stop" ] || exit 2; touch "$dir/stopped"; rm -f "$dir/running";;
+  apply) echo "$PWD" >> "$dir/applied";;
+esac
+`,
+      { mode: 0o755 },
+    );
+  }
+  const env = { ...process.env };
+  delete env.ROAM_DEV_BIN;
+  delete env.ROAM_DEV_PORT;
+  /** @param {string} cwd @param {...string} args */
+  const call = (cwd, ...args) =>
+    spawnSync(process.execPath, ["scripts/roam-dev.mjs", ...args], {
+      cwd,
+      env,
+      encoding: "utf8",
+      timeout: 8000,
+    });
+  /** @param {string} cwd @param {...string} args */
+  function launch(cwd, ...args) {
+    const child = spawn(
+      process.execPath,
+      ["scripts/roam-dev.mjs", "dev", ...args],
+      { cwd, env, stdio: "inherit" },
+    );
+    const exited = once(child, "exit");
+    t.after(async () => {
+      if (child.exitCode === null && child.signalCode === null) {
+        call(cwd, "stop", ...args.filter((a) => a === "--isolated"));
+        child.kill();
+      }
+      await exited;
+    });
+    return exited;
+  }
+  return { root, other, data, links, call, launch };
+}
+
+/** @param {string} path */
+const contents = (path) =>
+  existsSync(path) ? readFileSync(path, "utf8").trim() : "";
+
+test("shared foreground handoff stops the old watcher and keeps data and link ownership", async (t) => {
+  const { root, other, data, links, call, launch } = worktrees(t);
+  const server = join(data, "running"),
+    link = join(links, "local");
+  const first = launch(root);
+  await until(() => contents(server) === `${root}:8800`);
+  const session = join(data, "session");
+  writeFileSync(session, "keep");
+  for (const query of ["--help", "--version"]) {
+    assert.equal(call(root, "cli", "restart", query).stdout.trim(), query);
+    assert.equal(call(other, "dev", "--switch", query).stdout.trim(), query);
+    assert.equal(contents(server), `${root}:8800`);
+    assert.equal(realpathSync(link), join(root, "plugins/local"));
+    assert.ok(existsSync(join(data, ".oh-my-roam-server")));
+  }
+  assert.match(call(other, "dev").stderr, /--switch/);
+  assert.match(call(other, "apply").stderr, /--switch/);
+  assert.match(call(other, "cli", "restart", "--wait", "5").stderr, /--switch/);
+  for (const argv of [
+    ["--wait", "5", "restart"],
+    ["--wait=5", "restart"],
+    ["--port", "0", "server"],
+    ["plugin", "list", "--"],
+  ]) {
+    const refused = call(other, "cli", ...argv);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /command first/);
+    assert.equal(refused.stdout, "");
+  }
+  assert.equal(contents(server), `${root}:8800`);
+  assert.equal(call(other, "reset", "--confirm").status, 1);
+  writeFileSync(join(data, "fail-stop"), "");
+  assert.match(call(other, "dev", "--switch").stderr, /Could not stop/);
+  assert.equal(realpathSync(link), join(root, "plugins/local"));
+  rmSync(join(data, "fail-stop"));
+  const second = launch(other, "--switch");
+  await until(() => contents(server) === `${other}:8800`);
+  assert.equal((await first)[0], 0);
+  assert.equal(contents(session), "keep");
+  assert.equal(realpathSync(link), join(other, "plugins/local"));
+  assert.deepEqual(readdirSync(links), ["local"]);
+  assert.ok(call(root, "status").stdout.includes(`shared source: ${other}`));
+  assert.ok(
+    call(other, "plugin", "list").stdout.includes(
+      `${root}/node_modules/.bin/pi-roam plugin ${data}`,
+    ),
+  );
+  assert.match(call(root, "restart").stderr, /--switch/);
+  writeFileSync(join(other, "packages/change"), "");
+  await until(() => contents(join(data, "applied")) === other);
+  assert.equal(call(root, "stop").status, 0);
+  assert.equal((await second)[0], 0);
+  rmSync(link);
+  symlinkSync("manual", link);
+  assert.match(call(root, "dev", "--switch").stderr, /Refusing to replace/);
+  assert.equal(readlinkSync(link), "manual");
+});
+
+test("isolated and shared instances run concurrently and management stays on target", async (t) => {
+  const { root, other, data, call, launch } = worktrees(t);
+  const solo = join(other, ".roam");
+  const shared = launch(root);
+  const separate = launch(other, "--isolated");
+  await until(
+    () =>
+      contents(join(data, "running")) === `${root}:8800` &&
+      contents(join(solo, "running")) === `${other}:0`,
+  );
+  assert.equal(
+    realpathSync(join(solo, "plugins/local")),
+    join(other, "plugins/local"),
+  );
+  assert.equal(
+    realpathSync(join(data, "plugins/local")),
+    join(root, "plugins/local"),
+  );
+  assert.ok(
+    call(other, "status", "--isolated").stdout.includes(
+      `isolated source: ${other}`,
+    ),
+  );
+  assert.ok(
+    call(other, "cli", "plugin", "list", "--isolated").stdout.includes(
+      `${other}/node_modules/.bin/pi-roam plugin ${solo}`,
+    ),
+  );
+  assert.equal(call(other, "apply", "--isolated").status, 0);
+  assert.equal(contents(join(solo, "applied")), other);
+  assert(!existsSync(join(data, "applied")));
+  assert.equal(call(other, "dev", "--switch", "--isolated").status, 1);
+  assert.equal(call(other, "stop", "--isolated").status, 0);
+  assert.equal((await separate)[0], 0);
+  assert.equal(
+    call(other, "restart", "--isolated", "--port", "9301").status,
+    0,
+  );
+  assert.equal(contents(join(solo, "running")), `${other}:9301`);
+  assert.equal(call(other, "reset", "--isolated", "--confirm").status, 0);
+  assert(!existsSync(solo));
+  assert.equal(call(root, "cli", "start", "--isolated").status, 0);
+  assert.equal(
+    contents(join(root, "artifacts/roam-isolated/running")),
+    `${root}:0`,
+  );
+  assert.equal(call(root, "reset", "--isolated", "--confirm").status, 0);
+  assert.equal(contents(join(data, "running")), `${root}:8800`);
+  assert.equal(call(other, "stop").status, 0);
+  assert.equal((await shared)[0], 0);
+});
+
+test("background occupancy blocks a new foreground, stopped sources can switch back", async (t) => {
+  const { root, other, links, call, launch } = worktrees(t);
+  assert.equal(call(root, "cli", "start").status, 0);
+  assert.match(call(other, "dev").stderr, /--switch/);
+  assert.equal(realpathSync(join(links, "local")), join(root, "plugins/local"));
+  const child = launch(other, "--switch");
+  await until(() => contents(join(root, ".roam/running")) === `${other}:8800`);
+  assert.equal(call(root, "reset", "--confirm").status, 1);
+  assert.equal(call(other, "stop").status, 0);
+  assert.equal((await child)[0], 0);
+  const next = launch(root);
+  await until(() => contents(join(root, ".roam/running")) === `${root}:8800`);
+  assert.equal(realpathSync(join(links, "local")), join(root, "plugins/local"));
+  assert.equal(call(root, "stop").status, 0);
+  assert.equal((await next)[0], 0);
+});
+
+test("foreground restart leaves validation and shutdown grace to the host", async (t) => {
+  const { root, data, call, launch } = worktrees(t);
+  const child = launch(root);
+  const server = join(data, "running");
+  await until(() => contents(server) === `${root}:8800`);
+  assert.equal(call(root, "cli", "restart", "--wait", "invalid").status, 2);
+  assert.equal(contents(server), `${root}:8800`);
+  assert.equal(call(root, "cli", "restart", "--wait", "60").status, 0);
+  assert.equal((await child)[0], 0);
+  assert.equal(contents(join(data, "grace")), "60");
+  assert(!existsSync(join(data, "stopped")));
+  assert.equal(contents(server), `${root}:8800`);
+  assert.equal(call(root, "stop").status, 0);
 });
