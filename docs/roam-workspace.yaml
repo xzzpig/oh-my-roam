@@ -1,0 +1,8 @@
+# 已有挂载时，请将下面两个列表分别合入完整 values。
+extraVolumes:
+  - name: workspace
+    persistentVolumeClaim:
+      claimName: roam-workspace
+extraVolumeMounts:
+  - name: workspace
+    mountPath: /home/node/workspace

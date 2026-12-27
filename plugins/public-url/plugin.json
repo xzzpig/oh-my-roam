@@ -1,0 +1,7 @@
+{
+  "name": "xzzpig.public-url",
+  "title": "Public URL",
+  "description": "Register a configured HTTPS origin for Pi Roam.",
+  "version": "0.1.0",
+  "default": "on"
+}

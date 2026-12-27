@@ -1,0 +1,18 @@
+{{- $volume := .Values.persistence -}}
+
+{{- if and (eq $volume.type "pvc") (not $volume.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  {{- include "roam.metadata" $ | nindent 2 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: {{ $volume.accessModes | toJson }}
+  {{- with $volume.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $volume.size | quote }}
+{{- end }}

@@ -1,0 +1,38 @@
+# 手动授权首次安装加 --set ingress.enabled=false；授权后再用完整配置升级。
+imagePullSecrets:
+  - name: ghcr-pull
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+nodeSelector:
+  kubernetes.io/os: linux
+persistence:
+  type: pvc
+  storageClass: fast
+  size: 30Gi
+config:
+  existingSecret: roam-config
+  key: pi.json
+  revision: "1"
+env:
+  - name: TZ
+    value: Asia/Shanghai
+extraVolumes:
+  - name: models
+    secret:
+      secretName: roam-models
+extraVolumeMounts:
+  - name: models
+    mountPath: /home/node/.config/pi/server/default/models.json
+    subPath: models.json
+    readOnly: true
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  host: roam.example.org
+  tlsSecret: roam-tls

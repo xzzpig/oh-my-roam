@@ -1,0 +1,34 @@
+{
+  "name": "@xzzpig/pi-roam-public-url",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Register a configured HTTPS origin for Pi Roam.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xzzpig/oh-my-roam.git",
+    "directory": "plugins/public-url"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "plugin.json",
+    "tsconfig.json",
+    "*.ts",
+    "CHANGELOG.md",
+    "Apache-2.0.txt"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.11.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.11.0",
+    "@types/node": "26.0.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,73 @@
+nameOverride: ""
+fullnameOverride: ""
+commonLabels: {}
+podLabels: {}
+podAnnotations: {}
+terminationGracePeriodSeconds: 30
+image:
+  repository: ghcr.io/xzzpig/oh-my-roam/roam
+  tag: "" # Defaults to Chart.appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+serviceAccountName: ""
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+resources: {}
+nodeSelector: {}
+affinity: {}
+tolerations: []
+priorityClassName: ""
+startupProbe:
+  enabled: true
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+readinessProbe:
+  enabled: true
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+livenessProbe:
+  enabled: false
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 5
+# Optional: set ROAM_BIND_HOST via env. Loopback-only disables Service access.
+env: []
+envFrom: []
+extraVolumes: []
+extraVolumeMounts: []
+config:
+  pi: {}
+  existingConfigMap: ""
+  existingSecret: ""
+  key: pi.json
+  revision: "" # Bump to reload external files mounted with subPath
+persistence:
+  type: pvc # pvc or emptyDir
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 10Gi
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""
+  tlsSecret: ""
+publicUrl:
+  enabled: false
+  url: "" # Explicit HTTPS origin, independent of Ingress

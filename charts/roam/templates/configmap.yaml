@@ -1,0 +1,12 @@
+{{- $cfg := .Values.config -}}
+{{- if or (and $cfg.existingSecret $cfg.existingConfigMap) (and $cfg.pi (or $cfg.existingSecret $cfg.existingConfigMap)) }}
+{{- fail "config.pi, existingConfigMap and existingSecret are mutually exclusive" }}
+{{- end }}
+{{- if not (or $cfg.existingConfigMap $cfg.existingSecret) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  {{- include "roam.metadata" $ | nindent 2 }}
+data:
+  {{ $cfg.key | quote }}: {{ include "roam.piJson" . | quote }}
+{{- end }}

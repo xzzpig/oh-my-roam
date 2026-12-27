@@ -1,0 +1,125 @@
+name: Publish Pi Roam
+on:
+  pull_request:
+    paths:
+      - docker/**
+      - charts/roam/**
+      - docs/roam-production.yaml
+      - scripts/*roam*.sh
+      - .github/workflows/roam.yml
+  push:
+    branches: [main]
+    paths: [charts/roam/Chart.yaml]
+permissions:
+  contents: read
+env:
+  IMAGE: ghcr.io/xzzpig/oh-my-roam/roam
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      app: ${{ steps.plan.outputs.app }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/check-roam-chart.sh
+      - run: bash scripts/roam-release.sh --test
+      - id: plan
+        env:
+          BEFORE: >-
+            ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash scripts/roam-release.sh "$BEFORE" >> "$GITHUB_OUTPUT"
+  smoke:
+    needs: plan
+    if: >-
+      github.event_name == 'pull_request' ||
+      needs.plan.outputs.publish == 'both'
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      APP_VERSION: ${{ needs.plan.outputs.app }}
+      TAG: candidate-${{ github.run_id }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          docker build --build-arg APP_VERSION="$APP_VERSION" \
+            --build-arg VCS_REF="$GITHUB_SHA" -t "$IMAGE:$TAG" docker
+          bash scripts/check-roam-image.sh "$IMAGE:$TAG" "$APP_VERSION"
+      - if: github.event_name == 'push'
+        run: docker save "$IMAGE:$TAG" -o image.tar
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: image-${{ matrix.arch }}
+          path: image.tar
+          retention-days: 1
+          overwrite: true
+  publish:
+    needs: [plan, smoke]
+    concurrency: roam-release-${{ needs.plan.outputs.app }}
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      needs.plan.result == 'success' &&
+      ((needs.plan.outputs.publish == 'chart' &&
+      needs.smoke.result == 'skipped') ||
+      (needs.plan.outputs.publish == 'both' &&
+      needs.smoke.result == 'success'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | \
+            docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$TOKEN" | \
+            helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Verify existing image for chart-only release
+        if: needs.plan.outputs.publish == 'chart'
+        env:
+          APP_VERSION: ${{ needs.plan.outputs.app }}
+        run: |
+          ref="$IMAGE:$APP_VERSION"
+          if ! docker buildx imagetools inspect "$ref" >/dev/null; then
+            echo "::error::Cannot verify $ref; stopping chart release."
+            exit 1
+          fi
+      - if: needs.plan.outputs.publish == 'both'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: image-*
+          path: images
+      - if: needs.plan.outputs.publish == 'both'
+        env:
+          APP_VERSION: ${{ needs.plan.outputs.app }}
+        run: |
+          for arch in amd64 arm64; do
+            docker load -i "images/image-$arch/image.tar"
+            docker push "$IMAGE:candidate-$GITHUB_RUN_ID-$arch"
+          done
+          bash scripts/roam-release.sh --check-tag "$IMAGE:$APP_VERSION"
+          docker buildx imagetools create -t "$IMAGE:$APP_VERSION" \
+            "$IMAGE:candidate-$GITHUB_RUN_ID-amd64" \
+            "$IMAGE:candidate-$GITHUB_RUN_ID-arm64"
+      - env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          helm package charts/roam
+          helm push "roam-$VERSION.tgz" oci://ghcr.io/xzzpig/oh-my-roam/charts

@@ -7,3 +7,4 @@ pnpm-lock.yaml
 artifacts/
 dist/
 coverage/
+/charts/roam/templates/

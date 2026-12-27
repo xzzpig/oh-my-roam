@@ -1,0 +1,23 @@
+{{- $name := include "roam.fullname" . -}}
+在可信终端核对集群（kind 示例沿用临时 KUBECONFIG）：
+  kubectl config current-context
+
+选择本机或已授权的 HTTPS 域名登录。
+{{- if .Values.publicUrl.enabled }}
+{{- if not .Values.ingress.enabled }}
+如需域名登录，请先配置外部 HTTPS 入口。
+{{- end }}
+域名登录前，请核实证书和代理目标，确认页面可访问且 xzzpig.public-url 为 on：
+  kubectl -n {{ .Release.Namespace }} exec deployment/{{ $name }} -- pi-roam plugin list
+{{- else if .Values.ingress.enabled }}
+首次使用 Ingress 域名时，先在本机登录，到 Settings → Public address 核对域名授权。
+{{- else }}
+手动授权：先在本机登录，到 Settings → Public address 添加域名，再启用 Ingress。
+{{- end }}
+
+Pod 就绪后获取所有者链接（仅限本人，10 分钟内有效，使用一次或重新生成后失效）：
+  kubectl -n {{ .Release.Namespace }} exec deployment/{{ $name }} -- pi-roam
+
+本机登录：启动转发，连接就绪后打开原链接。
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ $name }} 8799:{{ .Values.service.port }}
+域名登录：打开链接前，只将 http://127.0.0.1:8799 换成已核实的 HTTPS 地址，保留路径、# 及其后内容。
