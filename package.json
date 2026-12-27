@@ -31,7 +31,7 @@
     "audit:fork-divergence": "node scripts/audit-forks.mjs",
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.json && pnpm --filter './plugins/*' --filter './packages/*' --if-present run typecheck",
-    "test": "node --test scripts/*.test.mjs && pnpm --filter './plugins/*' --filter './packages/*' --if-present run test",
+    "test": "node --test scripts/*.test.mjs && node scripts/test-workspace.mjs",
     "test:release": "node --test scripts/release.test.mjs",
     "publish:check": "node scripts/release.mjs check",
     "publish:pack": "node scripts/release.mjs pack",

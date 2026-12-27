@@ -41,17 +41,30 @@ if (!isAbsolute(primary)) throw new Error("Cannot locate primary worktree");
 const home = isolated ? root : primary;
 // Linked worktrees can reuse their old local instance. Keep the primary's
 // optional second instance (and its sibling key) under ignored artifacts/.
-const local = isolated && root === primary;
+const agent = isolated && !offline && process.env.ROAM_DEV_AGENT === "1";
+const local = isolated && (root === primary || agent);
 const data = local
-  ? join(root, "artifacts/roam-isolated")
+  ? join(root, agent ? "artifacts/roam-agent" : "artifacts/roam-isolated")
   : join(home, ".roam");
 const lock = join(data, ".oh-my-roam-lock");
 const foreground = join(data, ".oh-my-roam-server");
 const plugins = join(data, "plugins");
 const managed = join(data, ".oh-my-roam-links.json");
-const bin =
-  process.env.ROAM_DEV_BIN ||
-  join(offline ? root : home, "node_modules/.bin/pi-roam");
+const agentCli =
+  agent &&
+  !process.env.ROAM_DEV_BIN &&
+  !args.some((arg) => arg === "--help" || arg === "--version");
+const prefix = agentCli
+  ? [
+      "--import",
+      new URL("./roam-agent.mjs", import.meta.url).href,
+      join(root, "node_modules/@earendil-works/pi-roam/dist/pi-roam.js"),
+    ]
+  : [];
+const bin = agentCli
+  ? process.execPath
+  : process.env.ROAM_DEV_BIN ||
+    join(offline ? root : home, "node_modules/.bin/pi-roam");
 
 function checkDirectories() {
   for (const path of [
@@ -155,7 +168,10 @@ function syncLinks() {
 
 /** @param {string[]} args */
 function run(args) {
-  const child = spawn(bin, args, { cwd: root, stdio: "inherit" });
+  const child = spawn(bin, [...prefix, ...args], {
+    cwd: root,
+    stdio: "inherit",
+  });
   const interrupt = () => child.kill("SIGINT");
   const terminate = () => child.kill("SIGTERM");
   process.on("SIGINT", interrupt);
@@ -240,7 +256,7 @@ function hasForeground() {
 // A background start (or a pre-upgrade server) has no foreground marker.
 function requireStopped() {
   if (hasForeground()) throw new Error(busy);
-  const status = spawnSync(bin, ["status", "--dir", data], {
+  const status = spawnSync(bin, [...prefix, "status", "--dir", data], {
     cwd: root,
     encoding: "utf8",
   });
@@ -288,7 +304,7 @@ async function main() {
   const command = args[0] ?? "start";
   if (command === "status")
     console.log(
-      `[roam] ${isolated ? "isolated" : "shared"} source: ${readLinks().source}`,
+      `[roam] ${agent ? "agent" : isolated ? "isolated" : "shared"} source: ${readLinks().source}`,
     );
   if (
     action !== "reset" &&

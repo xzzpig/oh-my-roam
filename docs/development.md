@@ -48,6 +48,27 @@ pnpm dev --isolated   # 不打断共享实例，另起独立实例
 
 这些实例与日常实例分开，但不是安全沙箱。只切换到可信源码：它可以访问该实例的数据。不要提交、分享或随意移走实例目录及旁边的密钥目录（如 `..roam.secrets-key-*/`）。
 
+### Agent 沙箱中的独立联调
+
+在启动和管理实例的**每个终端**中设置 `ROAM_DEV_AGENT=1`，并为每条实例命令加 `--isolated`：
+
+```bash
+export ROAM_DEV_AGENT=1
+pnpm dev --isolated
+# 另一个终端，同一个 worktree
+export ROAM_DEV_AGENT=1
+pnpm dev:status --isolated
+pnpm dev:plugins --isolated
+pnpm dev:apply --isolated
+pnpm dev:stop --isolated
+```
+
+两者同时指定才使用当前工作树的 `artifacts/roam-agent/`。停止后保留测试数据，`pnpm dev:restart --isolated` 可后台重启。不要放入真实凭据。省略 `--isolated` 仍然指向共享实例；未设置变量时 `--isolated` 指向个人独立实例。重置前先用 `dev:status` 核对 `agent source` 和数据目录。
+
+在仓库根目录运行 `ROAM_DEV_AGENT=1 pnpm verify` 或 `ROAM_DEV_AGENT=1 pnpm test` 时，工作区子包的 Node 测试也会加载适配，仅作用于官方测试框架的 `pi-roam-test-*` 临时目录，不复用开发实例数据。直接在插件目录运行测试不经过这个入口。
+
+当 Linux 沙箱内 `/` 的 UID 显示为 65534 时，`scripts/roam-agent.mjs` 仅在锁定宿主的 Agent 进程中调整配置路径检查：遍历测试目录的上级和 `/etc` 时允许映射成 65534 的目录。仍检查写权限、符号链接、测试目录和配置文件本身的归属，不跳过系统策略。不会修改 `node_modules`。自定义 `ROAM_DEV_BIN` 不加载此适配；升级宿主时需复核 CLI 和测试模块的内容及摘要。
+
 ### 插件挂载
 
 脚本把当前工作树中每个含 `plugin.json` 的 `plugins/<短名>/` 单独挂载到实例的 `plugins/` 下。链接目标为指向源码的相对路径（主工作树默认是 `../../plugins/<短名>`）。这样 Chord 直接读取插件源码，而宿主位于插件目录之外。没有插件也能启动；无需运行 `plugin install .`。

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -290,6 +291,7 @@ esac
   const env = { ...process.env };
   delete env.ROAM_DEV_BIN;
   delete env.ROAM_DEV_PORT;
+  delete env.ROAM_DEV_AGENT;
   /** @param {string} cwd @param {...string} args */
   const call = (cwd, ...args) =>
     spawnSync(process.execPath, ["scripts/roam-dev.mjs", ...args], {
@@ -462,4 +464,83 @@ test("foreground restart leaves validation and shutdown grace to the host", asyn
   assert(!existsSync(join(data, "stopped")));
   assert.equal(contents(server), `${root}:8800`);
   assert.equal(call(root, "stop").status, 0);
+});
+
+test("Agent mode requires both switches and isolates management and reset", (t) => {
+  const { root, other, data } = worktrees(t);
+  for (const cwd of [root, other]) {
+    const agent = join(cwd, "artifacts/roam-agent");
+    const personal =
+      cwd === root
+        ? join(root, "artifacts/roam-isolated")
+        : join(other, ".roam");
+    const env = {
+      ...process.env,
+      ROAM_DEV_BIN: join(root, "host"),
+      ROAM_DEV_AGENT: "1",
+    };
+    /** @param {...string} args */
+    const run = (...args) =>
+      spawnSync(process.execPath, ["scripts/roam-dev.mjs", ...args], {
+        cwd,
+        encoding: "utf8",
+        env,
+      });
+    assert.ok(run("plugin", "list").stdout.endsWith(`${data}\n`));
+    env.ROAM_DEV_AGENT = "0";
+    assert.ok(
+      run("plugin", "list", "--isolated").stdout.endsWith(`${personal}\n`),
+    );
+    env.ROAM_DEV_AGENT = "1";
+    for (const args of [
+      ["dev", "--no-watch"],
+      ["apply"],
+      ["plugin", "list"],
+      ["cli", "paths"],
+      ["restart"],
+      ["stop"],
+    ]) {
+      const result = run(...args, "--isolated");
+      assert.equal(result.status, 0, result.stderr);
+      assert.ok(result.stdout.endsWith(`${agent}\n`));
+    }
+    assert.equal(
+      realpathSync(join(agent, "plugins/local")),
+      join(cwd, "plugins/local"),
+    );
+    assert.equal(run("reset", "--isolated", "--confirm").status, 0);
+    assert(!existsSync(agent));
+    symlinkSync(personal, agent);
+    assert.match(
+      run("plugin", "list", "--isolated").stderr,
+      /Refusing linked directory/,
+    );
+  }
+});
+
+test("locked Agent CLI accepts private test config but rejects world-writable config", (t) => {
+  if (process.platform !== "linux") return t.skip("Linux user namespaces only");
+  const { root, entry } = fixture(t);
+  copyFileSync("scripts/roam-agent.mjs", join(root, "scripts/roam-agent.mjs"));
+  symlinkSync(realpathSync("node_modules"), join(root, "node_modules"), "dir");
+  const data = join(root, "artifacts/roam-agent");
+  mkdirSync(data, { recursive: true, mode: 0o700 });
+  const config = join(data, "pi.json");
+  writeFileSync(config, "{}", { mode: 0o600 });
+  const env = { ...process.env };
+  env.ROAM_DEV_AGENT = "1";
+  delete env.ROAM_DEV_BIN;
+  const check = () =>
+    spawnSync(
+      process.execPath,
+      [entry, "cli", "config", "check", "--isolated"],
+      { cwd: root, env, encoding: "utf8", timeout: 10000 },
+    );
+  const ok = check();
+  assert.equal(ok.status, 0, ok.stderr + ok.stdout);
+  assert.ok(ok.stdout.includes(config));
+  chmodSync(config, 0o666);
+  const rejected = check();
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stdout + rejected.stderr, /may write it/);
 });
