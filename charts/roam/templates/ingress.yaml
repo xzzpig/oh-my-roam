@@ -15,20 +15,28 @@ spec:
   {{- with .tls }}
   tls: {{ toYaml . | nindent 4 }}
   {{- end }}
+  {{- with .hosts }}
   rules:
-    {{- range .hosts }}
-    - host: {{ .host | quote }}
-      http:
+    {{- range . }}
+    - http:
         paths:
           {{- range .paths }}
-          - path: {{ .path | quote }}
-            pathType: {{ .pathType }}
-            backend:
+          - backend:
               service:
                 name: {{ $name | quote }}
                 port:
                   name: http
+            {{- with .path }}
+            path: {{ . | quote }}
+            {{- end }}
+            {{- with .pathType }}
+            pathType: {{ . | quote }}
+            {{- end }}
           {{- end }}
+      {{- with .host }}
+      host: {{ . | quote }}
+      {{- end }}
     {{- end }}
+  {{- end }}
 {{- end }}
 {{- end }}

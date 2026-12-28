@@ -37,7 +37,7 @@ spec:
       containers:
         - name: roam
           image: {{ printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) | quote }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
           securityContext: {{ .Values.securityContext | toYaml | nindent 12 }}
           ports:
             - name: http

@@ -6,7 +6,7 @@ metadata:
   annotations: {{ toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  type: {{ .Values.service.type }}
+  type: {{ .Values.service.type | quote }}
   selector: {{ include "roam.selector" . | nindent 4 }}
   ports:
     - name: http

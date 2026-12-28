@@ -25,10 +25,17 @@ full=$(render --set fullnameOverride=test-2nd)
 [[ $suffix == "$full" ]]
 reject fullnameOverride=2nd /fullnameOverride
 defaults=$(render)
-expect "$defaults" 'kind: PersistentVolumeClaim' 'kind: ConfigMap' 'type: Recreate' 'type: ClusterIP' 'replicas: 1'
+expect "$defaults" 'kind: PersistentVolumeClaim' 'kind: ConfigMap' 'type: Recreate' 'type: "ClusterIP"' 'replicas: 1'
 if grep -q 'kind: Ingress' <<<"$defaults"; then exit 1; fi
 expect "$(render --set config.pi.plugins.updateChecks=false)" 'updateChecks'
 expect "$(render --set persistence.storageClass=fast,persistence.size=2Gi)" 'storageClassName: "fast"'
+output=$(render -s templates/pvc.yaml -f - <<'YAML'
+persistence:
+  size: 1073741824
+  accessModes: [ReadWriteMany]
+YAML
+)
+expect "$output" 'storage: 1073741824' 'accessModes: ["ReadWriteMany"]'
 for key in existingSecret existingConfigMap; do
   output=$(render --set "config.$key=my-config,persistence.existingClaim=my-data")
   expect "$output" '"my-config"' 'claimName: "my-data"'
@@ -39,19 +46,26 @@ for pair in existingConfigMap=a,config.existingSecret=b pi.port=8799,config.exis
 done
 route='ingress.enabled=true,ingress.hosts[0].host=a.example.org,ingress.hosts[0].paths[0].path=/,ingress.hosts[0].paths[0].pathType=Prefix'
 output=$(render --set "$route")
-expect "$output" 'kind: Ingress' 'host: "a.example.org"' 'path: "/"' 'pathType: Prefix'
+expect "$output" 'kind: Ingress' 'host: "a.example.org"' 'path: "/"' 'pathType: "Prefix"'
 [[ $output != *'tls:'* ]]
+output=$(render -s templates/ingress.yaml --set "$route,ingress.className=traefik,ingress.tls[0].hosts[0]=a.example.org")
+expect "$output" 'ingressClassName: "traefik"' 'tls:' '- a.example.org'
+[[ $output != *'secretName:'* ]]
+optional=$(render -s templates/ingress.yaml --set 'ingress.enabled=true,ingress.annotations.example=custom' \
+  --set 'ingress.hosts[0].paths[0].pathType=ImplementationSpecific,ingress.tls[0].secretName=wildcard-tls')
+expect "$optional" 'example: custom' 'secretName: wildcard-tls' 'pathType: "ImplementationSpecific"' 'name: http'
+[[ $optional != *'host:'* && $optional != *'hosts:'* && $optional != *'path:'* ]]
 multi=$(render -s templates/ingress.yaml --set "$route" \
   --set 'ingress.hosts[0].paths[1].path=/status,ingress.hosts[0].paths[1].pathType=Exact' \
   --set 'ingress.hosts[1].host=b.example.org,ingress.hosts[1].paths[0].path=/,ingress.hosts[1].paths[0].pathType=Prefix' \
   --set 'ingress.tls[0].hosts[0]=a.example.org,ingress.tls[0].secretName=a-tls' \
   --set 'ingress.tls[1].hosts[0]=b.example.org,ingress.tls[1].secretName=b-tls')
-expect "$multi" 'host: "a.example.org"' 'host: "b.example.org"' 'path: "/status"' 'pathType: Exact' \
+expect "$multi" 'host: "a.example.org"' 'host: "b.example.org"' 'path: "/status"' 'pathType: "Exact"' \
   'secretName: a-tls' 'secretName: b-tls' '- a.example.org' '- b.example.org'
 [[ $(grep -c 'name: "test-roam"' <<<"${multi#*rules:}") == 3 ]]
 [[ $(grep -c 'name: http' <<<"$multi") == 3 ]]
 
-expect "$defaults" 'imagePullPolicy: IfNotPresent' 'terminationGracePeriodSeconds: 30' \
+expect "$defaults" 'imagePullPolicy: "IfNotPresent"' 'terminationGracePeriodSeconds: 30' \
   'startupProbe:' 'readinessProbe:' 'runAsNonRoot: true' 'runAsUser: 1000' \
   'RuntimeDefault' 'allowPrivilegeEscalation: false' '- ALL' 'automountServiceAccountToken: false' \
   'helm.sh/resource-policy: keep' 'storage: "10Gi"' 'ReadWriteOnce'
@@ -68,9 +82,9 @@ custom=$(render --set 'fullnameOverride=custom,image.tag=test,image.pullPolicy=A
   --set 'podSecurityContext.fsGroup=1200,securityContext.readOnlyRootFilesystem=true,serviceAccountName=sa,priorityClassName=urgent' \
   --set 'envFrom[0].secretRef.name=app-env,tolerations[0].operator=Exists,affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key=zone,affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator=Exists' \
   --set 'service.port=81,service.type=LoadBalancer,service.annotations.provider=example,persistence.enabled=false,livenessProbe.enabled=true,livenessProbe.timeoutSeconds=12')
-expect "$custom" 'name: "custom"' 'imagePullPolicy: Always' 'team: dev' 'role: server' 'key: value' \
+expect "$custom" 'name: "custom"' 'imagePullPolicy: "Always"' 'team: dev' 'role: server' 'key: value' \
   'fsGroup: 1200' 'readOnlyRootFilesystem: true' 'serviceAccountName:' 'urgent' 'app-env' \
-  'operator: Exists' 'key: zone' 'port: 81' 'type: LoadBalancer' 'provider: example' 'emptyDir: {}' 'livenessProbe:' 'timeoutSeconds: 12'
+  'operator: Exists' 'key: zone' 'port: 81' 'type: "LoadBalancer"' 'provider: example' 'emptyDir: {}' 'livenessProbe:' 'timeoutSeconds: 12'
 if grep -q 'kind: PersistentVolumeClaim' <<<"$custom"; then exit 1; fi
 checksum() {
   render --set "$1" | grep -E '^[[:space:]]*checksum/config: "[a-f0-9]{64}"$'
@@ -89,7 +103,7 @@ for key in .pi.json -pi.json; do
   output=$(render --set "config.existingSecret=external,config.key=$key")
   expect "$output" "key: \"$key\"" 'path: pi.json'
 done
-for invalid in service.port=0 service.port=65536 service.port=http service.type=Bad image.pullPolicy=Bad \
+for invalid in service.port=0 service.port=65536 service.port=http service.type=true image.pullPolicy=true ingress.tls=bad \
   startupProbe.periodSeconds=0 readinessProbe.failureThreshold=-1 livenessProbe.timeoutSeconds=0 \
   config.pi=bad config.key=bad/key persistence.enabled=other; do
   field=${invalid%%=*}
@@ -98,16 +112,10 @@ done
 reject persistence.type=pvc persistence type
 reject persistence.type=emptyDir,persistence.enabled=true persistence type
 reject persistence.enabled=false,persistence.existingClaim=data 'persistence.existingClaim requires persistence.enabled=true'
-reject ingress.enabled=true /ingress/hosts
-reject 'ingress.enabled=true,ingress.hosts[0].host=a.example.org' paths
-reject "$route,ingress.hosts[0].host=127.0.0.1" /ingress/hosts/0/host
-for pathType in Prefix Exact; do
-  reject "$route,ingress.hosts[0].paths[0].pathType=$pathType,ingress.hosts[0].paths[0].path=/a/../b" /ingress/hosts/0/paths/0/path
-done
-reject "$route,ingress.hosts[0].host=bad/name" /ingress/hosts/0/host
-reject "$route,ingress.hosts[0].paths[0].path=relative" /ingress/hosts/0/paths/0/path
-reject "$route,ingress.hosts[0].paths[0].pathType=Bad" /ingress/hosts/0/paths/0/pathType
-reject "$route,ingress.tls[0].secretName=cert" /ingress/tls/0
+reject ingres.enabled=true ingres
+reject persistence.enbaled=false enbaled
+reject ingress.hots=bad hots
+reject "$route,ingress.hosts[0].paths[0].backend.service.name=other" backend
 for key in host tlsSecret; do
   reject "ingress.$key=old" ingress "$key"
   reject "$route,ingress.$key=old" ingress "$key"

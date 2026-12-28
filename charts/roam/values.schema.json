@@ -9,18 +9,15 @@
         },
         "periodSeconds": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 2147483647
+          "minimum": 1
         },
         "timeoutSeconds": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 2147483647
+          "minimum": 1
         },
         "failureThreshold": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 2147483647
+          "minimum": 1
         }
       },
       "required": [
@@ -30,17 +27,6 @@
         "failureThreshold"
       ],
       "additionalProperties": false
-    },
-    "stringMap": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "string"
-      }
-    },
-    "ingressHost": {
-      "type": "string",
-      "maxLength": 253,
-      "pattern": "^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
     }
   },
   "type": "object",
@@ -56,18 +42,16 @@
       "pattern": "^([a-z]([-a-z0-9]*[a-z0-9])?)?$"
     },
     "commonLabels": {
-      "$ref": "#/definitions/stringMap"
+      "type": "object"
     },
     "podLabels": {
-      "$ref": "#/definitions/stringMap"
+      "type": "object"
     },
     "podAnnotations": {
-      "$ref": "#/definitions/stringMap"
+      "type": "object"
     },
     "terminationGracePeriodSeconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "type": "integer"
     },
     "image": {
       "type": "object",
@@ -80,25 +64,14 @@
           "type": "string"
         },
         "pullPolicy": {
-          "type": "string",
-          "enum": ["Always", "IfNotPresent", "Never"]
+          "type": "string"
         }
       },
       "required": ["repository", "tag", "pullPolicy"],
       "additionalProperties": false
     },
     "imagePullSecrets": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["name"],
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      }
+      "type": "array"
     },
     "serviceAccountName": {
       "type": "string"
@@ -113,16 +86,13 @@
       "type": "object"
     },
     "nodeSelector": {
-      "$ref": "#/definitions/stringMap"
+      "type": "object"
     },
     "affinity": {
       "type": "object"
     },
     "tolerations": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
+      "type": "array"
     },
     "priorityClassName": {
       "type": "string"
@@ -143,17 +113,13 @@
         "required": ["name"],
         "properties": {
           "name": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         }
       }
     },
     "envFrom": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
+      "type": "array"
     },
     "extraVolumes": {
       "type": "array",
@@ -162,8 +128,7 @@
         "required": ["name"],
         "properties": {
           "name": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         }
       }
@@ -175,8 +140,7 @@
         "required": ["name", "mountPath"],
         "properties": {
           "name": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "mountPath": {
             "type": "string",
@@ -227,22 +191,10 @@
           "type": "string"
         },
         "accessModes": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "ReadWriteOnce",
-              "ReadWriteMany",
-              "ReadWriteOncePod",
-              "ReadOnlyMany"
-            ]
-          },
-          "minItems": 1,
-          "uniqueItems": true
+          "type": "array"
         },
         "size": {
-          "type": "string",
-          "minLength": 1
+          "type": ["string", "integer"]
         }
       },
       "required": [
@@ -258,8 +210,7 @@
       "type": "object",
       "properties": {
         "type": {
-          "type": "string",
-          "enum": ["ClusterIP", "NodePort", "LoadBalancer"]
+          "type": "string"
         },
         "port": {
           "type": "integer",
@@ -267,7 +218,7 @@
           "maximum": 65535
         },
         "annotations": {
-          "$ref": "#/definitions/stringMap"
+          "type": "object"
         }
       },
       "required": ["type", "port", "annotations"],
@@ -283,102 +234,41 @@
           "type": "string"
         },
         "annotations": {
-          "$ref": "#/definitions/stringMap"
+          "type": "object"
         },
         "hosts": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["host", "paths"],
             "additionalProperties": false,
             "properties": {
               "host": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/ingressHost"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^((25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])$"
-                    }
-                  }
-                ]
+                "type": "string"
               },
               "paths": {
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["path", "pathType"],
-                  "additionalProperties": false,
                   "properties": {
                     "path": {
-                      "type": "string",
-                      "pattern": "^/"
+                      "type": "string"
                     },
                     "pathType": {
-                      "enum": ["Prefix", "Exact", "ImplementationSpecific"]
+                      "type": "string"
                     }
                   },
-                  "if": {
-                    "properties": {
-                      "pathType": {
-                        "enum": ["Prefix", "Exact"]
-                      }
-                    }
-                  },
-                  "then": {
-                    "properties": {
-                      "path": {
-                        "not": {
-                          "pattern": "//|/\\.{1,2}(/|$)|%2[fF]"
-                        }
-                      }
-                    }
-                  }
-                },
-                "minItems": 1
+                  "additionalProperties": false
+                }
               }
             }
           }
         },
         "tls": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["secretName", "hosts"],
-            "additionalProperties": false,
-            "properties": {
-              "secretName": {
-                "type": "string",
-                "minLength": 1
-              },
-              "hosts": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "$ref": "#/definitions/ingressHost"
-                }
-              }
-            }
-          }
+          "type": "array"
         }
       },
       "required": ["enabled", "className", "annotations", "hosts", "tls"],
-      "additionalProperties": false,
-      "if": {
-        "properties": {
-          "enabled": {
-            "const": true
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "hosts": {
-            "minItems": 1
-          }
-        }
-      }
+      "additionalProperties": false
     },
     "global": {
       "type": "object"

@@ -54,11 +54,15 @@ kubectl -n roam port-forward service/my-roam 8799:8799
 
 ## 域名访问
 
-配置 DNS 和 Ingress 控制器，确保代理支持 WebSocket 并保留原始 Host。TLS 证书可使用同命名空间的已有 Secret，也可按生产示例由 cert-manager 签发并写入 Secret。
+配置 DNS 和 Ingress 控制器，确保代理支持 WebSocket 并保留原始 Host。在 `ingress.hosts` 中填写域名，推荐使用路径 `/` 和 `pathType: Prefix`。
 
-在 `ingress.hosts` 中为每个域名配置 `paths`，在 `ingress.tls` 中按证书分组填写域名。所有路径都转发到同一个 Roam 服务。推荐使用 `/` 和 `Prefix`（见[生产示例](roam-production.yaml)）。路径规则只负责匹配请求，Chart 不改写路径，部署在子路径下还需应用支持。
+按证书来源配置 `ingress.tls`：
 
-Ingress 负责路由，Roam 单独校验 Host。请逐个授权对外域名：
+- **Traefik 默认证书**：只填 `hosts` 即可。
+- **已有证书**：用 `secretName` 引用同命名空间的 Secret。
+- **cert-manager 自动签发**：参照[生产示例](roam-production.yaml)填写 `hosts` 和 `secretName`。
+
+在 Roam 中授权对外域名：
 
 - **手动授权**：首次安装先关闭 Ingress。本机登录后在 Settings → Public address 添加域名，再启用 Ingress。
 - **Public URL 插件**：适用于单个 HTTPS 域名。确认 Pod 能从 npm 获取下列版本，在 values 中单独启用 `publicUrl`，填写与 Ingress 对应的 HTTPS 地址：
@@ -99,6 +103,7 @@ helm upgrade my charts/roam -n roam -f docs/roam-production.yaml --wait
 
 ### 常用参数
 
+- `persistence.size` 设置存储容量，支持 `10Gi` 等容量字符串或整数字节数。
 - `image.repository`、`image.tag`、`image.pullPolicy` 控制镜像。默认使用 appVersion 和 IfNotPresent。`nameOverride` 替换名称后缀，`fullnameOverride` 替换完整名称。本文命令使用默认的 `my-roam`，覆盖名称或 `service.port` 后请以 `helm get notes my -n roam` 为准。
 - `commonLabels`、`podLabels`、`podAnnotations` 用于接入集群管理工具，内置选择器不随自定义标签改变。`resources`、`nodeSelector`、`tolerations`、`affinity`、`priorityClassName` 均按 Kubernetes 原生格式填写，默认不设资源限制和调度偏好。
 - `podSecurityContext` 和 `securityContext` 分别控制 Pod 与容器。默认 UID/GID 1000、非 root、RuntimeDefault、移除所有 capabilities、禁止提权。可指定已有 `serviceAccountName`，不自动挂载 API Token。默认根文件系统可写，启用只读前需为运行时写入路径准备卷。
