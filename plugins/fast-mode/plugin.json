@@ -1,0 +1,8 @@
+{
+  "name": "xzzpig.fast-mode",
+  "title": "Fast Mode",
+  "description": "Request priority inference per conversation.",
+  "version": "0.1.0",
+  "default": "on",
+  "requires": ["pi.providers", "pi.harness", "pi.sessions", "pi.transcript"]
+}

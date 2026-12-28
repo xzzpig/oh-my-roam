@@ -1,0 +1,38 @@
+{
+  "name": "@xzzpig/pi-roam-fast-mode",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Request priority inference per conversation.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xzzpig/oh-my-roam.git",
+    "directory": "plugins/fast-mode"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "plugin.json",
+    "tsconfig.json",
+    "*.ts",
+    "*.tsx",
+    "*.module.css",
+    "CHANGELOG.md",
+    "Apache-2.0.txt"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.11.0"
+  },
+  "devDependencies": {
+    "@earendil-works/elanor-react": "0.3.0",
+    "@earendil-works/pi-roam": "1.11.0",
+    "@types/node": "26.0.0",
+    "typescript": "5.9.3",
+    "@types/react": "19.2.14"
+  }
+}

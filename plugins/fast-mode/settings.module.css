@@ -1,0 +1,124 @@
+.panel,
+.editor,
+.locked {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.panel {
+  padding-block: 0.5rem;
+}
+.panel summary {
+  cursor: pointer;
+}
+.connection,
+.locked {
+  border: 1px solid var(--semantic-color-border-secondary);
+  border-radius: var(--semantic-dimension-radius-medium);
+}
+.connection > summary,
+.actions,
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.connection > summary,
+.locked {
+  padding: 0.75rem;
+}
+.connection > summary {
+  list-style: none;
+}
+.connection > summary::-webkit-details-marker {
+  display: none;
+}
+.connection > summary strong {
+  flex: 1;
+  min-width: 0;
+}
+.connection > summary svg {
+  flex-shrink: 0;
+}
+.connection[open] > summary svg {
+  transform: rotate(180deg);
+}
+.editor {
+  padding: 0 0.75rem 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.caption,
+.connection > summary span,
+.help,
+.actions span[role="status"] {
+  font-size: 0.875rem;
+  color: var(--semantic-color-text-secondary);
+}
+.actions {
+  flex-wrap: wrap;
+}
+.actions span[role="status"] {
+  margin-inline-start: auto;
+}
+.field {
+  min-width: 0;
+  flex: 1;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--semantic-color-border-secondary);
+  border-radius: 0.5rem;
+  background: var(--semantic-color-background-surface);
+  color: inherit;
+  font:
+    0.9375rem/1.45 ui-monospace,
+    monospace;
+}
+.field:focus-visible {
+  outline: 2px solid var(--semantic-color-focus-ring);
+  outline-offset: 1px;
+}
+.field[aria-invalid="true"] {
+  border-color: light-dark(#b02624, #ff908a);
+}
+.help p {
+  line-height: 1.5;
+  margin: 0.5rem 0 0;
+}
+.bolt[aria-pressed="true"] {
+  color: light-dark(#7d4800, #ffda75);
+  background-color: light-dark(#ffedbe, #523900);
+}
+.notice {
+  position: absolute;
+  bottom: 100%;
+  inset-inline-end: 0;
+  z-index: 1;
+  width: min(18rem, 80vw);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  white-space: normal;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 2px 8px #0003;
+  pointer-events: none;
+}
+.preview {
+  border-top: 1px solid var(--semantic-color-border-secondary);
+  padding-top: 0.75rem;
+}
+.preview ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.preview li {
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 0.375rem;
+  padding: 0.2rem 0.45rem;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  font-size: 0.875rem;
+}
