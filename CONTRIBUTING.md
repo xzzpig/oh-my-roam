@@ -4,7 +4,9 @@
 
 ## 开始开发
 
-按[开发环境与联调](docs/development.md)安装依赖，在独立实例中复现要改进的行为。插件位于 `plugins/`，共享库位于 `packages/`，工作区工具和相应测试位于 `scripts/`。修改现有功能时，先查看 `openspec/` 中相关规格或变更。
+按[开发环境与联调](docs/development.md)安装依赖。手动联调用 `pnpm dev` 复用主工作树的开发实例；需要独立数据时用 `pnpm dev --isolated`。在 Pi 中可让 Agent 用 [`roam_dev`](docs/development.md#pi-会话内联调roam_dev) 启动测试服务，跨多轮对话复用。首次授权前请确认你信任当前工作树代码及后续热加载的改动。
+
+插件位于 `plugins/`，共享库位于 `packages/`，工作区工具和相应测试位于 `scripts/`。修改现有功能时，先查看 `openspec/` 中相关规格或变更。
 
 ## 添加插件
 

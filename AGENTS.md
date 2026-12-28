@@ -12,7 +12,10 @@
 
 ## 工作与交付
 
-从根目录按[开发环境指南](docs/development.md)进入环境。按需运行 `direnv exec . pnpm install --frozen-lockfile`；联调使用 `pnpm dev` 的独立实例，不操作默认实例。先验证改动涉及的行为，交付前运行 `pnpm verify`，报告失败和未验证项。
+从根目录按[开发环境指南](docs/development.md)进入环境。按需运行 `direnv exec . pnpm install --frozen-lockfile`。
+
+- Pi 会话联调优先用项目工具 [`roam_dev`](docs/development.md#pi-会话内联调roam_dev)。首次启动须经用户授权；拒绝或无法确认时不要另行启动。`pnpm dev` 默认指向共享实例。不要接管其他会话的服务或操作日常默认实例。
+- 先验证改动涉及的行为，交付前运行 `pnpm verify`；在 UID 映射受限的 Agent 沙箱中用 `ROAM_DEV_AGENT=1 pnpm verify`。报告失败和未验证项。
 
 未经明确授权不提交、推送、发布或引入宿主源码。注意 `git subtree add/merge` 会产生本地提交。不要纳入凭据、登录链接、运行数据或生成状态。
 

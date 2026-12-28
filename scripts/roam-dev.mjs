@@ -13,7 +13,10 @@ import {
   unlinkSync,
   watch,
 } from "node:fs";
-import { setTimeout as wait } from "node:timers/promises";
+import {
+  setImmediate as yieldToSignals,
+  setTimeout as wait,
+} from "node:timers/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -323,9 +326,18 @@ async function main() {
   // Serialize handoff, link changes and background starts. Foreground servers
   // release this short lock after claiming their marker so stop can run.
   mkdirSync(data, { recursive: true, mode: 0o700 });
-  mkdirSync(lock);
-  let locked = true;
+  // Session shutdown may arrive during the synchronous status probe, before
+  // run() has a child to forward signals to. Keep finally reachable throughout.
+  let cancelled = false;
+  const cancel = () => {
+    cancelled = true;
+  };
+  process.on("SIGTERM", cancel);
+  process.on("SIGINT", cancel);
+  let locked = false;
   try {
+    mkdirSync(lock);
+    locked = true;
     if (action === "reset" && !isolated && readLinks().source !== root)
       throw new Error(
         "Switch to the primary source before resetting shared data",
@@ -345,7 +357,12 @@ async function main() {
       );
     // Leave restart preflight and --wait handling to the official CLI.
     if (switching) await stop();
-    if (command === "server") requireStopped();
+    if (command === "server") {
+      requireStopped();
+      // Drain pending signals before mounting plugins or starting the host.
+      await yieldToSignals();
+      if (cancelled) return 130;
+    }
     syncLinks();
     if (command !== "apply" && !args.some((arg) => /^--port(=|$)/.test(arg)))
       args.push(
@@ -367,6 +384,8 @@ async function main() {
     }
   } finally {
     if (locked) rmdirSync(lock);
+    process.off("SIGTERM", cancel);
+    process.off("SIGINT", cancel);
   }
 }
 

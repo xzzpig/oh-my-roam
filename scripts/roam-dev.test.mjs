@@ -544,3 +544,40 @@ test("locked Agent CLI accepts private test config but rejects world-writable co
   assert.equal(rejected.status, 1);
   assert.match(rejected.stdout + rejected.stderr, /may write it/);
 });
+
+test("Agent shutdown during status preflight releases only its own lock", async (t) => {
+  const { root, entry } = fixture(t);
+  const data = join(root, "artifacts/roam-agent");
+  const lock = join(data, ".oh-my-roam-lock");
+  const marker = join(data, ".oh-my-roam-server");
+  const bin = join(root, "host");
+  writeFileSync(
+    bin,
+    `#!/bin/sh
+if [ "$1" = status ]; then
+  if [ ! -f checking ]; then touch checking; sleep 0.5; fi
+  echo 'not running'; exit 1
+fi
+echo started > started
+`,
+  );
+  const env = { ...process.env, ROAM_DEV_AGENT: "1", ROAM_DEV_BIN: bin };
+  const args = [entry, "dev", "--isolated"];
+  const child = spawn(process.execPath, args, { env });
+  const closed = once(child, "close");
+  await until(() => existsSync(join(root, "checking")));
+  assert(existsSync(lock));
+  child.kill("SIGTERM");
+  await closed;
+  assert(!existsSync(lock));
+  assert(!existsSync(marker));
+  assert(!existsSync(join(root, "started")));
+  const start = () =>
+    spawnSync(process.execPath, args, { env, encoding: "utf8", timeout: 5000 });
+  const fresh = start();
+  assert.equal(fresh.status, 0, fresh.stderr);
+  assert(existsSync(join(root, "started")));
+  mkdirSync(lock);
+  assert.equal(start().status, 1);
+  assert(existsSync(lock));
+});
