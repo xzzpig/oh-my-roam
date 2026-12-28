@@ -12,7 +12,7 @@
 
 ```sh
 chart=oci://ghcr.io/xzzpig/oh-my-roam/charts/roam
-helm install my "$chart" --version 0.1.1 -n roam --create-namespace --wait --timeout 10m
+helm install my "$chart" --version 0.1.2 -n roam --create-namespace --wait --timeout 10m
 ```
 
 ### 从源码在 kind 试用
@@ -158,7 +158,7 @@ config:
 将版本替换为目标版本。Deployment 使用 Recreate，替换 Pod 时服务会短暂中断。
 
 ```sh
-helm upgrade my "$chart" --version 0.1.1 -n roam -f values.yaml --wait
+helm upgrade my "$chart" --version 0.1.2 -n roam -f values.yaml --wait
 kubectl -n roam exec deploy/my-roam -- pi-roam config check
 ```
 
