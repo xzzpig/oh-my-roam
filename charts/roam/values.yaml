@@ -53,21 +53,27 @@ config:
   key: pi.json
   revision: "" # Bump to reload external files mounted with subPath
 persistence:
-  type: pvc # pvc or emptyDir
+  enabled: true # false uses emptyDir
   existingClaim: ""
   storageClass: ""
   accessModes: [ReadWriteOnce]
   size: 10Gi
 service:
   type: ClusterIP
-  port: 80
+  port: 8799
   annotations: {}
 ingress:
   enabled: false
   className: ""
   annotations: {}
-  host: ""
-  tlsSecret: ""
+  hosts: []
+  # - host: roam.example.org
+  #   paths:
+  #     - path: /
+  #       pathType: Prefix
+  tls: []
+  # - secretName: roam-tls
+  #   hosts: [roam.example.org]
 publicUrl:
   enabled: false
   url: "" # Explicit HTTPS origin, independent of Ingress

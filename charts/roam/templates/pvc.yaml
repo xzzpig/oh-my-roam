@@ -1,6 +1,6 @@
 {{- $volume := .Values.persistence -}}
 
-{{- if and (eq $volume.type "pvc") (not $volume.existingClaim) }}
+{{- if and $volume.enabled (not $volume.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

@@ -79,7 +79,7 @@ spec:
             {{- end }}
       volumes:
         - name: data
-          {{- if eq $volume.type "emptyDir" }}
+          {{- if not $volume.enabled }}
           emptyDir: {}
           {{- else }}
           persistentVolumeClaim:

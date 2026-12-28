@@ -4,7 +4,7 @@
 
 ## 安装
 
-以下命令使用 release `my` 和命名空间 `roam`。准备默认 StorageClass，或在安装时指定 `--set persistence.storageClass=fast`（替换为实际名称）。复用已有卷请指定 `--set persistence.existingClaim=roam-data`。仅临时试用可选 `--set persistence.type=emptyDir`，**Pod 被替换时数据会丢失**。
+以下命令使用 release `my` 和命名空间 `roam`。准备默认 StorageClass，或在安装时指定 `--set persistence.storageClass=fast`（替换为实际名称）。复用已有卷请指定 `--set persistence.existingClaim=roam-data`。仅临时试用可选 `--set persistence.enabled=false`，**Pod 被替换时数据会丢失**。
 
 ### 从 GHCR 安装
 
@@ -12,7 +12,7 @@
 
 ```sh
 chart=oci://ghcr.io/xzzpig/oh-my-roam/charts/roam
-helm install my "$chart" --version 0.1.0 -n roam --create-namespace --wait --timeout 10m
+helm install my "$chart" --version 0.1.1 -n roam --create-namespace --wait --timeout 10m
 ```
 
 ### 从源码在 kind 试用
@@ -47,17 +47,21 @@ kubectl -n roam exec deploy/my-roam -- pi-roam
 **本机登录**：在同一终端启动转发，连接就绪后打开原链接。
 
 ```sh
-kubectl -n roam port-forward service/my-roam 8799:80
+kubectl -n roam port-forward service/my-roam 8799:8799
 ```
 
 **域名登录**：打开链接前，仅将 `http://127.0.0.1:8799` 换成已核实的 HTTPS 地址，保留路径、`#` 及其后的全部内容。已在本机登录时也可使用“登录另一台设备”。
 
 ## 域名访问
 
-配置 DNS 和 Ingress 控制器，确保代理支持 WebSocket 并保留原始 Host。TLS 证书可使用同命名空间的已有 Secret，也可按生产示例由 cert-manager 签发并写入 Secret。普通 Service 流量需要使用已授权的域名。授权方式二选一：
+配置 DNS 和 Ingress 控制器，确保代理支持 WebSocket 并保留原始 Host。TLS 证书可使用同命名空间的已有 Secret，也可按生产示例由 cert-manager 签发并写入 Secret。
+
+在 `ingress.hosts` 中为每个域名配置 `paths`，在 `ingress.tls` 中按证书分组填写域名。所有路径都转发到同一个 Roam 服务。推荐使用 `/` 和 `Prefix`（见[生产示例](roam-production.yaml)）。路径规则只负责匹配请求，Chart 不改写路径，部署在子路径下还需应用支持。
+
+Ingress 负责路由，Roam 单独校验 Host。请逐个授权对外域名：
 
 - **手动授权**：首次安装先关闭 Ingress。本机登录后在 Settings → Public address 添加域名，再启用 Ingress。
-- **Public URL 插件**：确认 Pod 能从 npm 获取下列版本，在 values 中单独启用 `publicUrl`，填写与 Ingress 对应的 HTTPS 地址：
+- **Public URL 插件**：适用于单个 HTTPS 域名。确认 Pod 能从 npm 获取下列版本，在 values 中单独启用 `publicUrl`，填写与 Ingress 对应的 HTTPS 地址：
 
 ```yaml
 publicUrl:
@@ -101,6 +105,33 @@ helm upgrade my charts/roam -n roam -f docs/roam-production.yaml --wait
 - `startupProbe`、`readinessProbe` 默认开启，`livenessProbe` 默认关闭。可调 `enabled`、`periodSeconds`、`timeoutSeconds` 和 `failureThreshold`。探针通过 `exec` 在容器内用 curl 访问 `http://127.0.0.1:8799/`，仅接受 HTTP 200。`terminationGracePeriodSeconds` 默认 30 秒。
 - `env`、`envFrom` 和额外卷使用原生格式。敏感信息使用 Secret 引用。不要覆盖 Roam 数据目录、`pi.json` 或应用安装路径。`service.type` 支持 ClusterIP、NodePort、LoadBalancer，`service.annotations` 与 `ingress.annotations` 分别配置；对外暴露前先确认访问控制和 TLS。
 
+## 从 Chart 0.1.0 升级到 0.1.1
+
+升级前在完整的 release values 中替换旧键，移除旧字段后再执行下节的升级命令。不要用 `--reuse-values` 合并旧配置。
+
+| 原配置                       | 新配置                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `persistence.type: pvc`      | `persistence.enabled: true`（默认），保留原有卷和存储参数                                  |
+| `persistence.type: emptyDir` | `persistence.enabled: false`，移除 `existingClaim`                                         |
+| `ingress.host`               | `ingress.hosts[0].host`，并配置下列 `paths`                                                |
+| `ingress.tlsSecret`          | `ingress.tls[0].secretName`，在同一项的 `hosts` 列出证书域名；不用 TLS 时保留 `tls: []`    |
+| Service 默认端口 `80`        | 默认改为 `8799`。已有客户端需要 `80` 时显式设置 `service.port: 80`，端口转发使用 `8799:80` |
+
+例如，将原单域名和证书配置改为：
+
+```yaml
+ingress:
+  enabled: true
+  hosts:
+    - host: roam.example.org
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: roam-tls
+      hosts: [roam.example.org]
+```
+
 ## 配置与升级
 
 升级前准备完整的 `values.yaml`，保留安装时通过 `--set` 指定的镜像、拉取凭据引用、存储等参数。变更存储时需另行迁移数据。参见[默认值](../charts/roam/values.yaml)。
@@ -122,7 +153,7 @@ config:
 将版本替换为目标版本。Deployment 使用 Recreate，替换 Pod 时服务会短暂中断。
 
 ```sh
-helm upgrade my "$chart" --version 0.1.0 -n roam -f values.yaml --wait
+helm upgrade my "$chart" --version 0.1.1 -n roam -f values.yaml --wait
 kubectl -n roam exec deploy/my-roam -- pi-roam config check
 ```
 

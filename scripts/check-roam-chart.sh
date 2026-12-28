@@ -18,7 +18,7 @@ reject() {
   fi
   # Helm reports schema paths as /service/port or service.port.
   if [[ $reason == /* ]]; then error=${error//./\/}; reason=${reason#/}; fi
-  expect "$error" "$reason"
+  expect "$error" "$reason" "${@:3}"
 }
 suffix=$(render --set nameOverride=2nd)
 full=$(render --set fullnameOverride=test-2nd)
@@ -37,25 +37,37 @@ done
 for pair in existingConfigMap=a,config.existingSecret=b pi.port=8799,config.existingSecret=b pi.port=8799,config.existingConfigMap=a; do
   reject "config.$pair" "mutually exclusive"
 done
-output=$(render --set ingress.enabled=true,ingress.host=roam.example.org,ingress.className=nginx,ingress.tlsSecret=cert)
-expect "$output" 'kind: Ingress' 'host: "roam.example.org"' 'ingressClassName: "nginx"' 'secretName: "cert"'
+route='ingress.enabled=true,ingress.hosts[0].host=a.example.org,ingress.hosts[0].paths[0].path=/,ingress.hosts[0].paths[0].pathType=Prefix'
+output=$(render --set "$route")
+expect "$output" 'kind: Ingress' 'host: "a.example.org"' 'path: "/"' 'pathType: Prefix'
+[[ $output != *'tls:'* ]]
+multi=$(render -s templates/ingress.yaml --set "$route" \
+  --set 'ingress.hosts[0].paths[1].path=/status,ingress.hosts[0].paths[1].pathType=Exact' \
+  --set 'ingress.hosts[1].host=b.example.org,ingress.hosts[1].paths[0].path=/,ingress.hosts[1].paths[0].pathType=Prefix' \
+  --set 'ingress.tls[0].hosts[0]=a.example.org,ingress.tls[0].secretName=a-tls' \
+  --set 'ingress.tls[1].hosts[0]=b.example.org,ingress.tls[1].secretName=b-tls')
+expect "$multi" 'host: "a.example.org"' 'host: "b.example.org"' 'path: "/status"' 'pathType: Exact' \
+  'secretName: a-tls' 'secretName: b-tls' '- a.example.org' '- b.example.org'
+[[ $(grep -c 'name: "test-roam"' <<<"${multi#*rules:}") == 3 ]]
+[[ $(grep -c 'name: http' <<<"$multi") == 3 ]]
 
 expect "$defaults" 'imagePullPolicy: IfNotPresent' 'terminationGracePeriodSeconds: 30' \
   'startupProbe:' 'readinessProbe:' 'runAsNonRoot: true' 'runAsUser: 1000' \
   'RuntimeDefault' 'allowPrivilegeEscalation: false' '- ALL' 'automountServiceAccountToken: false' \
   'helm.sh/resource-policy: keep' 'storage: "10Gi"' 'ReadWriteOnce'
 [[ $(grep -c '127.0.0.1:8799' <<<"$defaults") == 2 ]]
-expect "$defaults" "containerPort: 8799" "port: 80" "targetPort: http" "exec:" "= 200"
+expect "$defaults" "containerPort: 8799" "port: 8799" "targetPort: http" "exec:" "= 200"
+expect "$(render --set service.port=80)" "port: 80" "targetPort: http"
 expect "$(render --set 'env[0].name=ROAM_BIND_HOST,env[0].value=127.0.0.1')" "name: ROAM_BIND_HOST" "value: 127.0.0.1"
 if grep -q 'livenessProbe:' <<<"$defaults"; then exit 1; fi
 helm lint "$chart" -f docs/roam-production.yaml
 prod=$(render -f docs/roam-production.yaml)
 expect "$prod" 'cpu: 250m' 'memory: 2Gi' 'ghcr-pull' 'kubernetes.io/os: linux' \
-  'roam-config' 'Asia/Shanghai' 'models.json' 'roam-models' 'letsencrypt-prod' 'roam-tls'
+  'roam-config' 'Asia/Shanghai' 'models.json' 'roam-models' 'letsencrypt-prod' 'roam-tls' 'ingressClassName: "nginx"' 'host: "roam.example.org"'
 custom=$(render --set 'fullnameOverride=custom,image.tag=test,image.pullPolicy=Always,commonLabels.team=dev,podLabels.role=server,podAnnotations.key=value' \
   --set 'podSecurityContext.fsGroup=1200,securityContext.readOnlyRootFilesystem=true,serviceAccountName=sa,priorityClassName=urgent' \
   --set 'envFrom[0].secretRef.name=app-env,tolerations[0].operator=Exists,affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key=zone,affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator=Exists' \
-  --set 'service.port=81,service.type=LoadBalancer,service.annotations.provider=example,persistence.type=emptyDir,livenessProbe.enabled=true,livenessProbe.timeoutSeconds=12')
+  --set 'service.port=81,service.type=LoadBalancer,service.annotations.provider=example,persistence.enabled=false,livenessProbe.enabled=true,livenessProbe.timeoutSeconds=12')
 expect "$custom" 'name: "custom"' 'imagePullPolicy: Always' 'team: dev' 'role: server' 'key: value' \
   'fsGroup: 1200' 'readOnlyRootFilesystem: true' 'serviceAccountName:' 'urgent' 'app-env' \
   'operator: Exists' 'key: zone' 'port: 81' 'type: LoadBalancer' 'provider: example' 'emptyDir: {}' 'livenessProbe:' 'timeoutSeconds: 12'
@@ -79,12 +91,27 @@ for key in .pi.json -pi.json; do
 done
 for invalid in service.port=0 service.port=65536 service.port=http service.type=Bad image.pullPolicy=Bad \
   startupProbe.periodSeconds=0 readinessProbe.failureThreshold=-1 livenessProbe.timeoutSeconds=0 \
-  config.pi=bad config.key=bad/key persistence.type=other; do
+  config.pi=bad config.key=bad/key persistence.enabled=other; do
   field=${invalid%%=*}
   reject "$invalid" "/${field//./\/}"
 done
-reject persistence.type=emptyDir,persistence.existingClaim=data 'emptyDir and existingClaim are mutually exclusive'
-reject ingress.enabled=true 'ingress.host is required'
+reject persistence.type=pvc persistence type
+reject persistence.type=emptyDir,persistence.enabled=true persistence type
+reject persistence.enabled=false,persistence.existingClaim=data 'persistence.existingClaim requires persistence.enabled=true'
+reject ingress.enabled=true /ingress/hosts
+reject 'ingress.enabled=true,ingress.hosts[0].host=a.example.org' paths
+reject "$route,ingress.hosts[0].host=127.0.0.1" /ingress/hosts/0/host
+for pathType in Prefix Exact; do
+  reject "$route,ingress.hosts[0].paths[0].pathType=$pathType,ingress.hosts[0].paths[0].path=/a/../b" /ingress/hosts/0/paths/0/path
+done
+reject "$route,ingress.hosts[0].host=bad/name" /ingress/hosts/0/host
+reject "$route,ingress.hosts[0].paths[0].path=relative" /ingress/hosts/0/paths/0/path
+reject "$route,ingress.hosts[0].paths[0].pathType=Bad" /ingress/hosts/0/paths/0/pathType
+reject "$route,ingress.tls[0].secretName=cert" /ingress/tls/0
+for key in host tlsSecret; do
+  reject "ingress.$key=old" ingress "$key"
+  reject "$route,ingress.$key=old" ingress "$key"
+done
 reject 'extraVolumes[0].name=data,extraVolumes[0].configMap.name=test' 'reserved or duplicate volume name'
 volume='extraVolumes[0].name=x,extraVolumes[0].configMap.name=test,extraVolumeMounts[0].name=x'
 expect "$(render --set "$volume,extraVolumeMounts[0].mountPath=/mnt/test")" 'mountPath: /mnt/test'

@@ -29,7 +29,7 @@ docker inspect --format '{{.State.Health.Status}}' my-roam
 
 `tini` 直接启动 `pi-roam server --port 8799`。启动参数优先于 `pi.json` 的端口设置。主服务默认监听 `0.0.0.0:8799`。
 
-- 升级时同步更新镜像和 Chart，使用新镜像标签。旧端口映射 `8799:8080` 改为 `8799:8799`，反向代理的上游端口改为 `8799`。Kubernetes Service 默认仍用 `80`。
+- 升级时同步更新镜像和 Chart，使用新镜像标签。旧端口映射 `8799:8080` 改为 `8799:8799`，反向代理的上游端口改为 `8799`。Kubernetes Service 默认端口也为 `8799`；沿用 `80` 请设置 `service.port=80`。
 - Roam 按接收连接的接口、Host 和端口识别本机访问。Docker 映射到宿主机 `127.0.0.1` 仍可能返回 403。容器外访问请使用已授权域名和保留原始 Host 的代理。
 - 仅供容器内访问时，加 `-e ROAM_BIND_HOST=127.0.0.1`（Helm 使用 `env`）。此时容器内探针仍可通过，但端口映射、Service 和 Ingress 无法连接。默认健康检查要求回环接口 `127.0.0.1:8799` 返回 HTTP 200。
 

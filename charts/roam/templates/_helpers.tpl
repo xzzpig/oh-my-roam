@@ -22,8 +22,8 @@ labels: {{ include "roam.labels" . | nindent 2 }}
 {{- end -}}
 
 {{- define "roam.validate" -}}
-{{- if and (eq .Values.persistence.type "emptyDir") .Values.persistence.existingClaim -}}
-  {{- fail "emptyDir and existingClaim are mutually exclusive" -}}
+{{- if and (not .Values.persistence.enabled) .Values.persistence.existingClaim -}}
+  {{- fail "persistence.existingClaim requires persistence.enabled=true" -}}
 {{- end -}}
 {{- $names := dict -}}
 {{- range .Values.extraVolumes -}}

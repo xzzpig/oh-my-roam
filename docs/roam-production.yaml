@@ -10,7 +10,7 @@ resources:
 nodeSelector:
   kubernetes.io/os: linux
 persistence:
-  type: pvc
+  enabled: true
   storageClass: fast
   size: 30Gi
 config:
@@ -34,5 +34,11 @@ ingress:
   className: nginx
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-  host: roam.example.org
-  tlsSecret: roam-tls
+  hosts:
+    - host: roam.example.org
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: roam-tls
+      hosts: [roam.example.org]

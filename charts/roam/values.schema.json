@@ -36,6 +36,11 @@
       "additionalProperties": {
         "type": "string"
       }
+    },
+    "ingressHost": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
     }
   },
   "type": "object",
@@ -212,9 +217,8 @@
     "persistence": {
       "type": "object",
       "properties": {
-        "type": {
-          "type": "string",
-          "enum": ["pvc", "emptyDir"]
+        "enabled": {
+          "type": "boolean"
         },
         "existingClaim": {
           "type": "string"
@@ -242,7 +246,7 @@
         }
       },
       "required": [
-        "type",
+        "enabled",
         "existingClaim",
         "storageClass",
         "accessModes",
@@ -281,15 +285,100 @@
         "annotations": {
           "$ref": "#/definitions/stringMap"
         },
-        "host": {
-          "type": "string"
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["host", "paths"],
+            "additionalProperties": false,
+            "properties": {
+              "host": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/ingressHost"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^((25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])$"
+                    }
+                  }
+                ]
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "pathType"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "^/"
+                    },
+                    "pathType": {
+                      "enum": ["Prefix", "Exact", "ImplementationSpecific"]
+                    }
+                  },
+                  "if": {
+                    "properties": {
+                      "pathType": {
+                        "enum": ["Prefix", "Exact"]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "path": {
+                        "not": {
+                          "pattern": "//|/\\.{1,2}(/|$)|%2[fF]"
+                        }
+                      }
+                    }
+                  }
+                },
+                "minItems": 1
+              }
+            }
+          }
         },
-        "tlsSecret": {
-          "type": "string"
+        "tls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["secretName", "hosts"],
+            "additionalProperties": false,
+            "properties": {
+              "secretName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hosts": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/definitions/ingressHost"
+                }
+              }
+            }
+          }
         }
       },
-      "required": ["enabled", "className", "annotations", "host", "tlsSecret"],
-      "additionalProperties": false
+      "required": ["enabled", "className", "annotations", "hosts", "tls"],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "hosts": {
+            "minItems": 1
+          }
+        }
+      }
     },
     "global": {
       "type": "object"

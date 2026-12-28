@@ -12,21 +12,23 @@ spec:
   {{- with .className }}
   ingressClassName: {{ . | quote }}
   {{- end }}
-  {{- if .tlsSecret }}
-  tls:
-    - hosts: [{{ .host | quote }}]
-      secretName: {{ .tlsSecret | quote }}
+  {{- with .tls }}
+  tls: {{ toYaml . | nindent 4 }}
   {{- end }}
   rules:
-    - host: {{ required "ingress.host is required" .host | quote }}
+    {{- range .hosts }}
+    - host: {{ .host | quote }}
       http:
         paths:
-          - path: /
-            pathType: Prefix
+          {{- range .paths }}
+          - path: {{ .path | quote }}
+            pathType: {{ .pathType }}
             backend:
               service:
                 name: {{ $name | quote }}
                 port:
                   name: http
+          {{- end }}
+    {{- end }}
 {{- end }}
 {{- end }}
