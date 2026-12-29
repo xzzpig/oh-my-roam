@@ -1,5 +1,11 @@
 import { execFile, spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
@@ -29,6 +35,45 @@ export class RoamSession {
     const env = { ...process.env, ROAM_DEV_AGENT: "1" };
     delete env.ROAM_DEV_BIN;
     this.options = { cwd: root, env };
+  }
+
+  selectHost(requested) {
+    const host =
+      requested === undefined ? (this.#running?.host ?? "official") : requested;
+    if (host !== "official" && host !== "enhanced")
+      throw new Error("host 仅支持 official 或 enhanced。");
+    if (this.#running && this.#running.host !== host)
+      throw new Error("请先 stop 当前实例，再用 start 明确选择另一宿主。");
+    return host;
+  }
+
+  hostPath(host) {
+    return join(
+      this.options.cwd,
+      host === "enhanced"
+        ? "artifacts/roam-host/node_modules/.bin/pi-roam"
+        : "node_modules/@earendil-works/pi-roam/dist/pi-roam.js",
+    );
+  }
+
+  #optionsFor(host) {
+    if (host === "official") return this.options;
+    const bin = this.hostPath(host);
+    try {
+      // npm creates a relative .bin symlink into the local installation.
+      const modules = join(
+        this.options.cwd,
+        "artifacts/roam-host/node_modules/",
+      );
+      if (!realpathSync(bin).startsWith(modules) || !statSync(bin).isFile())
+        throw new Error();
+      accessSync(bin, constants.X_OK);
+    } catch {
+      throw new Error(
+        "增强宿主不可用。请按 apps/roam/README.md 安装到 artifacts/roam-host/。",
+      );
+    }
+    return { ...this.options, env: { ...this.options.env, ROAM_DEV_BIN: bin } };
   }
 
   #record(event) {
@@ -61,13 +106,15 @@ export class RoamSession {
     if (!done) throw new Error("Roam 未确认退出，请检查本会话服务。");
   }
 
-  async #start(signal) {
+  async #start(signal, host, options) {
     const child = spawn(
       "direnv",
       [...command, "dev", "--isolated", "--port", "0"],
-      { ...this.options, stdio: ["ignore", "pipe", "pipe"] },
+      { ...options, stdio: ["ignore", "pipe", "pipe"] },
     );
     const run = {
+      host,
+      options,
       child,
       url: undefined,
       closed: new Promise((resolve) =>
@@ -107,25 +154,41 @@ export class RoamSession {
     } catch {
       await this.stop();
       throw new Error(
-        "Roam 启动失败或实例已占用。请检查 direnv、依赖和 Agent 实例状态。",
+        "Roam 启动失败或实例已占用。请检查 direnv、依赖和 Agent 实例状态。" +
+          (host === "enhanced"
+            ? "请按 apps/roam/README.md 核对增强宿主安装。"
+            : ""),
       );
     }
   }
 
-  async execute(action, lines = 30, signal = new AbortController().signal) {
+  async execute(
+    action,
+    lines = 30,
+    signal = new AbortController().signal,
+    host,
+  ) {
     signal.throwIfAborted();
     if (action === "logs")
       return { logs: this.#logs.slice(-Math.min(100, Math.max(1, lines))) };
-    if (action === "stop" || action === "restart") await this.stop();
-    signal.throwIfAborted();
-    if ((action === "start" || action === "restart") && !this.#running)
-      await this.#start(signal);
+    if (action === "stop") await this.stop();
+    if (action === "restart" || (action === "start" && !this.#running)) {
+      const options = this.#optionsFor(host);
+      if (action === "restart") await this.stop();
+      signal.throwIfAborted();
+      await this.#start(signal, host, options);
+    }
     const run = this.#running;
     if (!run && ["status", "stop"].includes(action))
       return { status: "stopped" };
     if (!this.#owns(run) || !run.url)
       throw new Error("当前会话没有可管理的 Roam 实例。");
-    const status = { status: "running", url: run.url, watch: true };
+    const status = {
+      status: "running",
+      host: run.host,
+      url: run.url,
+      watch: true,
+    };
     if (["status", "start", "restart"].includes(action)) return status;
     if (action !== "plugins" && action !== "apply") throw new Error("未知操作");
     const args =
@@ -134,7 +197,7 @@ export class RoamSession {
       const { stdout } = await exec(
         "direnv",
         [...command, ...args, "--isolated"],
-        { ...this.options, signal, timeout: 60000 },
+        { ...run.options, signal, timeout: 60000 },
       );
       if (!this.#owns(run)) throw new Error();
       if (action === "apply") {

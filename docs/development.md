@@ -52,13 +52,25 @@ pnpm dev --isolated   # 不打断共享实例，另起独立实例
 
 ### Pi 会话内联调：`roam_dev`
 
-在已安装依赖、已允许 direnv 的工作树根目录启动 Pi，信任项目后自动发现 `.pi/extensions/roam-dev/`。已打开的会话用 `/reload` 加载。让 Agent 调用 `roam_dev`（例如 `{"action":"start"}`），无需手动设置环境变量。首次启动或重启会请求本会话授权：**开发脚本、插件和后续热加载的代码以运行 Pi 的用户权限执行，不受 Bash 工具的沙箱限制**。拒绝或没有确认界面时不启动。
+在已安装依赖、已允许 direnv 的工作树根目录启动 Pi，信任项目后自动发现 `.pi/extensions/roam-dev/`。已打开的会话用 `/reload` 加载。让 Agent 调用 `roam_dev`（例如 `{"action":"start"}`），无需手动设置环境变量。首次启动及切换宿主时，请核对授权框中的宿主和路径：**宿主、开发脚本、插件和后续热加载的代码以运行 Pi 的用户权限执行，不受 Bash 工具的沙箱限制**。拒绝或没有确认界面时不启动。
 
-- `start` 等到本地 HTTP 服务就绪后返回地址；重复调用复用本会话实例。`status` 只报告本会话管理的进程。`plugins` 列出用户插件的名称和状态。
+- 未运行时 `start` 默认使用 `official`。要联调 VibeGuard，先按下方步骤安装增强版，再调用 `{"action":"start","host":"enhanced"}`。工具忽略外部 `ROAM_DEV_BIN`，不自动构建或安装。增强宿主不可用时检查 `artifacts/roam-host/node_modules/.bin/pi-roam` 是否可执行，不会回退官方版。
+- `start` 等待 HTTP 就绪，返回 `host` 和地址。运行期间重复 `start` 复用实例，`status`、`plugins`、`apply`、`restart` 沿用当前宿主。切换时先 `{"action":"stop"}`，再用 `start` 指定 `official` 或 `enhanced`。
+- `{"action":"plugins"}` 列出本会话实例的用户插件和状态。官方模式不挂载增强专用插件；增强模式下看到 `xzzpig.vibeguard` 且状态为 `off` 表示已挂载但未启用，不代表脱敏已生效。
 - `apply` 手动应用变更，`restart` 停止后重新启动前台监听，端口可能改变。`logs` 只返回本会话的启动、重载、停止等已知事件，不转发插件原始输出、登录链接或凭据；`lines` 默认 30，最多 100。
 - `stop`、正常退出、切换会话和 `/reload` 都会停止本会话启动的进程，保留 `artifacts/roam-agent/` 数据。一个工作树同时只能有一个 Agent 实例，若已占用，请在原会话停止或换工作树，不要手动接管。
 
-扩展通过 `direnv exec .` 调用下述独立模式，固定使用工作树锁定的宿主和空闲端口。正常宿主环境沿用官方权限检查。沙箱内的 CLI 联调与后台重启仍需下面的 UID 适配。
+扩展通过 `direnv exec .` 调用下述独立模式，使用所选宿主和空闲端口。正常宿主环境沿用官方权限检查。沙箱内的 CLI 联调与后台重启仍需下面的 UID 适配。
+
+#### 为会话工具安装增强宿主
+
+在工作树根目录操作。先按增强宿主的安装手册核对可信归档的来源和摘要，将 `archive` 设为已核验归档的绝对路径。以下命令只用于首次安装；若目标目录已存在，先停止原实例并核对版本，不要覆盖。
+
+```sh
+dest="$PWD/artifacts/roam-host"
+mkdir -m 700 "$dest" || exit 1
+tar -xzf "$archive" -C "$dest" && (cd "$dest" && npm ci --ignore-scripts)
+```
 
 ### Agent 沙箱中的独立联调
 
