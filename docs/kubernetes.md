@@ -12,7 +12,7 @@
 
 ```sh
 chart=oci://ghcr.io/xzzpig/oh-my-roam/charts/roam
-helm install my "$chart" --version 0.1.2 -n roam --create-namespace --wait --timeout 10m
+helm install my "$chart" --version 0.1.3 -n roam --create-namespace --wait --timeout 10m
 ```
 
 ### 从源码在 kind 试用
@@ -158,13 +158,33 @@ config:
 将版本替换为目标版本。Deployment 使用 Recreate，替换 Pod 时服务会短暂中断。
 
 ```sh
-helm upgrade my "$chart" --version 0.1.2 -n roam -f values.yaml --wait
+helm upgrade my "$chart" --version 0.1.3 -n roam -f values.yaml --wait
 kubectl -n roam exec deploy/my-roam -- pi-roam config check
 ```
 
 本地 Chart 用 `helm upgrade my charts/roam -n roam -f values.yaml --wait`。
 
 **回滚**：先确认数据格式兼容。运行 `helm history my -n roam` 查找历史修订，再执行 `helm rollback my <修订号> -n roam --wait`。也可在完整 values 中指定兼容的已发布 `image.tag`。
+
+### 恢复已有 PVC 的密钥权限
+
+从 Chart 0.1.3 起，`podSecurityContext.fsGroupChangePolicy` 默认为 `OnRootMismatch`。在由 kubelet 管理卷权限的存储上，卷根目录的属组和权限符合要求时，重新挂载会跳过递归改权。
+
+如果旧卷上的密钥目录和 `key` 已变成 `2770` 和 `0660`，升级后在默认实例执行一次：
+
+```sh
+kubectl -n roam exec deploy/my-roam -- sh -ec '
+  for dir in /home/node/data/pi/pis/.default.secrets-key-*; do
+    [ -d "$dir" ] && [ ! -L "$dir" ] || continue
+    [ -f "$dir/key" ] && [ ! -L "$dir/key" ] || continue
+    chmod 00700 "$dir"
+    if [ "$(stat -c %a "$dir/key")" = 660 ]; then chmod 0600 "$dir/key"; fi
+    stat -c "%F %a" "$dir" "$dir/key"
+  done
+'
+```
+
+确认目录为 `700`、文件为 `600` 或 `400`，然后重试保存凭据。
 
 ## 持久化工作区
 

@@ -67,6 +67,7 @@ expect "$multi" 'host: "a.example.org"' 'host: "b.example.org"' 'path: "/status"
 
 expect "$defaults" 'imagePullPolicy: "IfNotPresent"' 'terminationGracePeriodSeconds: 30' \
   'startupProbe:' 'readinessProbe:' 'runAsNonRoot: true' 'runAsUser: 1000' \
+  'fsGroup: 1000' 'fsGroupChangePolicy: OnRootMismatch' \
   'RuntimeDefault' 'allowPrivilegeEscalation: false' '- ALL' 'automountServiceAccountToken: false' \
   'helm.sh/resource-policy: keep' 'storage: "10Gi"' 'ReadWriteOnce'
 [[ $(grep -c '127.0.0.1:8799' <<<"$defaults") == 2 ]]
@@ -79,11 +80,11 @@ prod=$(render -f docs/roam-production.yaml)
 expect "$prod" 'cpu: 250m' 'memory: 2Gi' 'ghcr-pull' 'kubernetes.io/os: linux' \
   'roam-config' 'Asia/Shanghai' 'models.json' 'roam-models' 'letsencrypt-prod' 'roam-tls' 'ingressClassName: "nginx"' 'host: "roam.example.org"'
 custom=$(render --set 'fullnameOverride=custom,image.tag=test,image.pullPolicy=Always,commonLabels.team=dev,podLabels.role=server,podAnnotations.key=value' \
-  --set 'podSecurityContext.fsGroup=1200,securityContext.readOnlyRootFilesystem=true,serviceAccountName=sa,priorityClassName=urgent' \
+  --set 'podSecurityContext.fsGroup=1200,podSecurityContext.fsGroupChangePolicy=Always,securityContext.readOnlyRootFilesystem=true,serviceAccountName=sa,priorityClassName=urgent' \
   --set 'envFrom[0].secretRef.name=app-env,tolerations[0].operator=Exists,affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key=zone,affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator=Exists' \
   --set 'service.port=81,service.type=LoadBalancer,service.annotations.provider=example,persistence.enabled=false,livenessProbe.enabled=true,livenessProbe.timeoutSeconds=12')
 expect "$custom" 'name: "custom"' 'imagePullPolicy: "Always"' 'team: dev' 'role: server' 'key: value' \
-  'fsGroup: 1200' 'readOnlyRootFilesystem: true' 'serviceAccountName:' 'urgent' 'app-env' \
+  'fsGroup: 1200' 'fsGroupChangePolicy: Always' 'readOnlyRootFilesystem: true' 'serviceAccountName:' 'urgent' 'app-env' \
   'operator: Exists' 'key: zone' 'port: 81' 'type: "LoadBalancer"' 'provider: example' 'emptyDir: {}' 'livenessProbe:' 'timeoutSeconds: 12'
 if grep -q 'kind: PersistentVolumeClaim' <<<"$custom"; then exit 1; fi
 checksum() {
