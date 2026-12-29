@@ -1,0 +1,27 @@
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+.fields input:not([type="checkbox"]) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.55rem;
+  margin-top: 0.25rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--semantic-color-border-secondary);
+  border-radius: var(--semantic-dimension-radius-medium);
+}
+.fields textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+}

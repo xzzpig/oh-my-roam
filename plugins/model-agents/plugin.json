@@ -1,0 +1,8 @@
+{
+  "name": "xzzpig.model-agents",
+  "title": "Model Agents",
+  "description": "Append instructions for the active connection and model.",
+  "version": "0.1.0",
+  "default": "off",
+  "requires": ["pi.providers", "pi.harness", "pi.sessions"]
+}
