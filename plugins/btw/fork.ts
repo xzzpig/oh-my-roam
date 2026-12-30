@@ -40,11 +40,11 @@ const RULES =
 	"something should be changed, say what, so the person can ask for it in the main chat.";
 
 /** Forks `from` as it stands into a new side chat named `title`; its key. */
-export async function forkSideChat(tx: Tx, from: ConversationKey, title: string): Promise<ConversationKey> {
+export async function forkSideChat(tx: Tx, from: ConversationKey, title: string, independent = false): Promise<ConversationKey> {
 	const source = conversationId(from);
 	if ((await tx.conversation(source)) === undefined)
 		throw invalid("args", `side chat: no conversation ${from} in this session`);
-	const at = await steadyPoint(tx, source);
+	const at = independent ? undefined : await steadyPoint(tx, source);
 	const { model, thinkingLevel } = await tx.doc(AgentDoc, source);
 	const chosen =
 		model === undefined
@@ -65,7 +65,7 @@ export async function forkSideChat(tx: Tx, from: ConversationKey, title: string)
 		model: [{ role: "user", content, timestamp: now }],
 	});
 	const conversation = conversationKey(id);
-	chats.push({ conversation, from: target, title, at: now });
+	chats.push({ conversation, from: target, title, independent, at: now });
 	return conversation;
 }
 

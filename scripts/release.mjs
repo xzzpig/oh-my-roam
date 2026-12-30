@@ -94,7 +94,7 @@ export function candidate(slug, version, dir) {
 export function checkFiles(files, required) {
   for (const file of files)
     assert(
-      /^(?:tsconfig\.json|package\.json|plugin\.json|README\.md|CHANGELOG\.md|LICENSE(?:\.\w+)?|NOTICE(?:\.txt)?|Apache-2\.0\.txt|[a-zA-Z][\w-]*(?:\.module\.css|\.tsx?|\.m?js))$/.test(
+      /^(?:tsconfig\.json|package\.json|plugin\.json|README\.md|CHANGELOG\.md|LICENSE(?:\.\w+)?|NOTICE(?:\.txt)?|Apache-2\.0\.txt|(?:[a-zA-Z][\w-]*-)?contract\.web\.ts|[a-zA-Z][\w-]*(?:\.module\.css|\.tsx?|\.m?js))$/.test(
         file,
       ),
       `Unexpected packed file: ${file}`,

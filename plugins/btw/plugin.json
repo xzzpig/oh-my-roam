@@ -1,9 +1,13 @@
 {
-	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-	"name": "local.side-chat",
-	"version": "0.1.0",
-	"title": "Side chats",
-	"description": "Ask a quick question about a session in a pane beside it (/btw), while its agent keeps working undisturbed.",
-	"icon": "forum",
-	"requires": ["pi.sessions", "pi.transcript"]
+  "name": "xzzpig.btw",
+  "title": "BTW",
+  "description": "Ask in a separate read-only conversation and bring answers back to your draft.",
+  "version": "0.1.0",
+  "default": "on",
+  "requires": [
+    "pi.transcript",
+    "pi.sessions",
+    "pi.harness",
+    "pi.providers"
+  ]
 }

@@ -4,16 +4,25 @@ import { type Context, defineFacet, invalid, until, withTicks } from "@earendil-
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, type SendPart } from "@earendil-works/pi-roam/v1/sessions";
 import { admitBySessionAccess, defineExtension, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
-import { HarnessPlugins, type OpenHarness, SessionHarness } from "@earendil-works/pi-roam/v1/worker/harness";
+import {
+	HarnessPlugins,
+	type OpenHarness,
+	SessionSettings,
+	SessionHarness,
+} from "@earendil-works/pi-roam/v1/worker/harness";
 import { stopConversation } from "@earendil-works/pi-roam/v1/worker/sessions";
 import { type SideChat, SideChats, TITLE_MAX } from "./contract.ts";
 import { forkSideChat, SideChatsDoc } from "./fork.ts";
 import { sideChatPlugin } from "./plugin.ts";
+import { Summary, summarize } from "./summary.ts";
+import { readTurns } from "./handoff.ts";
+import { settingsFor, Probe } from "./settings.ts";
 import { READING_TOOLS, refusal } from "./reading-tools.ts";
 
 /** In every conversation of the session, as a hook limited to some would need a selection that changes the request. */
-const Gate = defineExtension({
+export const Gate = defineExtension({
 	name: sideChatPlugin.id("gate"),
+	tasks: [Probe, Summary],
 	hooks: [
 		hook(ToolTask, {
 			beforeTool: async (call, api, context) => {
@@ -33,6 +42,7 @@ export default defineFacet((host, self) => {
 		SideChats,
 		({ session }, _principal, _admitted, own) => {
 			const harnesses = own.registry(SessionHarness);
+			const settings = own.registry(SessionSettings);
 			const ready = async (ctx: Context): Promise<OpenHarness> => {
 				const open = (await until(harnesses, (value) => value !== undefined, ctx))!;
 				await open.ready(ctx);
@@ -55,18 +65,41 @@ export default defineFacet((host, self) => {
 				await stopConversation(open, conversation, ctx);
 			};
 			return {
+				preview: async ({ from }, ctx) => {
+					const open = await ready(ctx);
+					const state = settings.value;
+					if (!state?.known || state.ended || state.main !== from)
+						throw invalid("args", "Expected the active main conversation");
+					return settingsFor(open.durable, from, "preview", ctx);
+				},
+				summary: async ({ conversation }, ctx) => summarize((await ready(ctx)).durable, conversation, ctx),
+				turns: async ({ conversation }, ctx) => readTurns((await ready(ctx)).durable, conversation, ctx),
+				settings: async ({ conversation, choice }, ctx) =>
+					settingsFor((await ready(ctx)).durable, conversation, choice, ctx),
 				chats: () =>
 					own.derive([stored], ([{ chats }]) =>
 						chats
 							.filter(({ deleted }) => deleted !== true)
-							.map(({ conversation, from, title, at }) => ({ conversation, from, title, at }))
+							.map(({ conversation, from, title, at, independent }) => ({
+								conversation,
+								from,
+								title,
+								at,
+								independent: independent ?? false,
+							}))
 							.reverse(),
 					),
-				open: async ({ from, parts, requestId }, ctx) => {
+				open: async ({ from, parts, requestId, independent, choice }, ctx) => {
 					const open = await ready(ctx);
+					const state = settings.value;
+					if (!state?.known || state.ended || state.main !== from)
+						throw invalid("args", "Expected the active main conversation");
+					if (choice && !withTicks(await ctx.get(AgentConversation, { session, conversation: from }), "configure"))
+						throw invalid("args", "Configure permission required");
 					const title = titleOf(parts);
-					const conversation = await open.durable.commit((tx) => forkSideChat(tx, from, title), ctx);
+					const conversation = await open.durable.commit((tx) => forkSideChat(tx, from, title, independent), ctx);
 					try {
+						if (choice) await settingsFor(open.durable, conversation, choice, ctx);
 						// Sent as the caller, through the way every message takes: its author, mentions and templates.
 						const feed = withTicks(await ctx.get(AgentConversation, { session, conversation }), "send");
 						if (feed === undefined) throw new Error("side chat: the caller may not send here");

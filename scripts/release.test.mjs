@@ -89,6 +89,8 @@ test("tarball rejects credentials, development files, missing runtime sources an
     "package.json",
     "CHANGELOG.md",
     "worker.ts",
+    "contract.web.ts",
+    "answer-foot-contract.web.ts",
     "Apache-2.0.txt",
   ];
   checkFiles(files, ["worker.ts"]);
@@ -96,6 +98,9 @@ test("tarball rejects credentials, development files, missing runtime sources an
     ".env",
     ".npmrc",
     "test/data.json",
+    "test/contract.web.ts",
+    "contract.test.ts",
+    "other.web.ts",
     "../secret",
     "credentials.json",
     "node_modules/pkg/index.js",

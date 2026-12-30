@@ -1,11 +1,10 @@
-// The page side: the pane, `/btw` and `/aside`, the buttons under answers, the start marker and the details section.
-
 import { Marker } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { Components, command, componentOf, ForumIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { AnswerFoot, entryRenderer, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
+import { PluginTexts, command, ForumIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { composerPart, entryRenderer, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
+import { answerAction } from "./answer-foot-contract.web.ts";
 import { SideAnswerFoot } from "./answer-foot.tsx";
-import { wrapComposer } from "./composer-wrap.tsx";
+import { OpenBTW } from "./open.tsx";
 import { StartEntry } from "./contract.ts";
 import { SideChatPane } from "./contract.web.ts";
 import { detailsSection } from "./details-contract.ts";
@@ -14,10 +13,15 @@ import { messages } from "./messages.ts";
 import { NewSideChat } from "./new-command.ts";
 import { sideChatPlugin } from "./plugin.ts";
 import { SideChatCommands, SideChatPaneView, SideChatTabName, sideChatRoute } from "./side-chat-pane.tsx";
-import { slashList } from "./slash-list.tsx";
 
-export default defineFacet((host, self) => {
+export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
+	self.contribute(PluginTexts, [
+		{
+			locale: "zh-Hans",
+			plugins: { [messages.namespace]: { title: "BTW", description: "在只读侧聊中追问，按需将回答带回主聊草稿。" } },
+		},
+	]);
 	self.contribute(SessionParts, [
 		sidePart({
 			token: SideChatPane,
@@ -25,14 +29,15 @@ export default defineFacet((host, self) => {
 			icon: ForumIcon,
 			component: SideChatPaneView,
 			route: sideChatRoute,
+			// The generic + menu supplies no topic; reserve that route for explicit new drafts.
+			opens: "open",
 			tabs: "each",
 			tabName: SideChatTabName,
 			commands: SideChatCommands,
 		}),
 	]);
-	self.contribute(Components, [componentOf(AnswerFoot, SideAnswerFoot, { replaces: true })]);
-	wrapComposer(host);
-	slashList(self);
+	answerAction(self, { id: sideChatPlugin.id("answer"), order: 10, component: SideAnswerFoot });
+	composerPart(self, { slot: "controls", part: sideChatPlugin.id("open"), component: OpenBTW });
 	command(self, NewSideChat);
 	entryRenderer(self, StartEntry, StartMarker);
 	detailsSection(self, {

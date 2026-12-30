@@ -1,0 +1,8 @@
+{
+  "name": "xzzpig.answer-foot",
+  "title": "Answer Foot",
+  "description": "Combine plugin actions below answers alongside native controls.",
+  "version": "0.1.0",
+  "default": "off",
+  "requires": ["pi.transcript"]
+}

@@ -3,6 +3,9 @@
 
 import {
 	arr,
+	bool,
+	int,
+	opt,
 	EpochMs,
 	method,
 	obj,
@@ -12,9 +15,17 @@ import {
 	str,
 	whileFollowed,
 } from "@earendil-works/pi-roam/v1";
-import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { ConversationKey, ModelChoice, ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
 import { SendPart } from "@earendil-works/pi-roam/v1/sessions";
 import { sideChatPlugin } from "./plugin.ts";
+
+export const Turn = obj({ id: int(), answer: bool(), text: str(), key: str(), inherited: bool() });
+export type Turn = Static<typeof Turn>;
+export const Configuration = obj({
+	current: opt(ModelChoice),
+	available: arr(obj({ provider: str(), model: str(), levels: arr(ThinkingLevel) })),
+});
+export type Configuration = Static<typeof Configuration>;
 
 export const TITLE_MAX = 80;
 
@@ -22,6 +33,7 @@ export const TITLE_MAX = 80;
 export const SideChat = obj({
 	conversation: ConversationKey,
 	from: ConversationKey,
+	independent: opt(bool()),
 	title: str({ max: TITLE_MAX + 1 }),
 	at: EpochMs,
 });
@@ -38,10 +50,16 @@ export const SideChats = sideChatPlugin.remote("chats", {
 	admission: obj({}),
 	state: { chats: whileFollowed(arr(SideChat)) },
 	methods: {
+		summary: method(obj({ conversation: ConversationKey }), str()),
+		turns: method(obj({ conversation: ConversationKey }), arr(Turn)),
+		preview: method(obj({ from: ConversationKey }), Configuration),
+		settings: method(obj({ conversation: ConversationKey, choice: opt(ModelChoice) }), Configuration),
 		/** Starts a side chat from what `from` holds now and asks `parts` in it. */
 		open: method(
 			obj({
 				from: ConversationKey,
+				choice: opt(ModelChoice),
+				independent: opt(bool()),
 				parts: arr(SendPart, { min: 1, max: 1_000 }),
 				requestId: str({ min: 1, max: 200 }),
 			}),
@@ -51,8 +69,9 @@ export const SideChats = sideChatPlugin.remote("chats", {
 		remove: method(obj({ conversation: ConversationKey })),
 	},
 	ticks: {
-		read: { gives: ["chats"] },
-		send: { gives: ["open", "remove"] },
+		configure: { gives: ["settings", "preview"] },
+		read: { gives: ["chats", "turns"] },
+		send: { gives: ["open", "remove", "summary"] },
 	},
 });
 

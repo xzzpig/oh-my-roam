@@ -1,0 +1,46 @@
+{
+  "name": "@xzzpig/pi-roam-answer-foot",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Combine plugin actions below answers alongside native controls.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xzzpig/oh-my-roam.git",
+    "directory": "plugins/answer-foot"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "plugin.json",
+    "tsconfig.json",
+    "*.ts",
+    "*.tsx",
+    "CHANGELOG.md",
+    "Apache-2.0.txt"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --import @earendil-works/pi-roam/v1/testing/page --test --test-isolation=none test/*.test.tsx"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.11.0"
+  },
+  "devDependencies": {
+    "@earendil-works/elanor-react": "0.3.0",
+    "@earendil-works/pi-roam": "1.11.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.14",
+    "@types/node": "26.0.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "jsdom": "31.0.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "exports": {
+    "./contract.web.ts": "./contract.web.ts"
+  }
+}

@@ -1,34 +1,31 @@
-# Side chats
+# BTW
 
-Ask a quick question about a session in a pane beside it, while its agent keeps working undisturbed.
+`@xzzpig/pi-roam-btw`（`xzzpig.btw`）默认开启，可独立安装。派生自 [Jan Bureš 的 Side Chat](https://github.com/jan-bures/pi-roam-plugins/tree/b8b2aee6e3654493e7985f37f01d70ee354e27f7/side-chat/plugin)，保留 MIT 许可，不迁移上游 ID 的记录。
 
-## For people
+## 安装
 
-- **Start one:** send `/btw <question>` or `/aside <question>` in a session's message field. The answer comes in a pane
-  beside the chat (on a phone, a view of its own). The command alone opens an empty side chat, as do **+ → Side chat**
-  and **New side chat** in the command menu (it can be given a key).
-- **Ask about an answer:** press **Ask in side chat** under it. Select some of its words first to ask about those only.
-  Nothing is sent until you send it.
-- **It knows the chat so far**, this turn's finished steps too. It is shown above a line marking where the side chat
-  starts. What the main chat does afterwards doesn't reach it: start a new one for that.
-- **It can read, not change:** it reads files and looks things up. Writing, editing, commands, MCP servers
-  (all but the owner's `web` search server) and every other tool that isn't known to only read are refused.
-- **Bring an answer back:** **Add to chat** puts it as a quote into the main message field.
-- **Find earlier ones** under **All side chats**, or in the session details panel if that plugin is installed. Closing
-  a tab keeps the chat. The bin stops and unlists it; its text stays in the session's data until the session is deleted.
-- Side chats are archived, restored and deleted with their session, and survive a restart.
-- Whoever may write to the session's agent may open and delete them; whoever may read the session may read them.
+需要 Pi Roam 1.11.0 或兼容的 1.x 版本。npm 版本发布后，运行：
 
-## How it works
+```sh
+pi-roam plugin install npm:@xzzpig/pi-roam-btw@0.1.0
+```
 
-- A side chat is a fork of the conversation that no task owns (`Tx.forkConversation`, `ownerless`): not a subagent, so
-  nothing lists it for the main agent, reports its answers or wakes it. The list is a document in the session's store.
-- It forks at the newest entry, or before the last tool calls while those still run. Model, system prompt and tools
-  stay those of the main chat, and the rules come as a message after the shared part, so the prompt cache holds.
-- Tools are refused by a hook (`reading-tools.ts` lists the ones allowed), not taken away: another tool list would
-  lose the cache.
-- **`/btw` is taken at the send** (`composer-wrap.tsx`). Pi Roam has no extension point for a composer command, so the
-  plugin replaces the `Composer` component with the one that was there before, its `send` wrapped. If another plugin
-  replaces `Composer` too, only one of them wins, and if that isn't this one, `/btw` would reach the main agent as text.
-- The buttons under answers replace `AnswerFoot`, drawing the built-in one with a button more. There is no published
-  place for a menu on selected text, hence the button.
+## 提问与续聊
+
+在已有主会话中点击输入框的 BTW 按钮或从命令面板选择 BTW。桌面打开侧栏，手机打开独立视图。主任务运行时仍可提问。插件不替换主输入框，也不处理 `/btw` 或 `/aside`；不要把侧聊问题当作斜杠命令在主聊发送。
+
+默认恢复当前来源上次打开的可用话题，找不到时取最近可用的话题。没有历史时直接进入起始页。在输入框上方点击「⋯ → 历史 · 新话题」可重开旧话题或开始新话题。首次发送时普通话题继承主聊最近的稳定快照（不含待返回的工具调用），不再同步后续消息；在输入框旁将「继承主聊」切到「独立」则不继承主聊消息。关闭不删除，删除会停止并移出列表，原始记录随会话保留。
+
+## 权限和模型
+
+有读取权限的人可查看历史，发送权限用于提问和删除。侧聊只能使用允许的只读工具，不能执行命令或写文件。有配置权限时，首次发送前即可在输入框上方选择模型和支持的思考强度。默认沿用主聊，改选后从第一条提问起生效，仅影响此话题。Roam 1.11.0 只按主会话和已登记的代理加载模型；侧聊不注册为子代理，因此仅提供目录内且运行时已加载的可用模型，不通过切换主聊预热。
+
+## 带回主聊
+
+展开输入框上方的「带回 ▾」，选择一条回答并点击「带回主聊」，或点击「带回整段」。整段仅包含分界线后的用户提问和已完成回答，不含继承历史、工具原始输出或思考。点击「摘要带回」才会将这些问答发送给当前侧聊模型生成摘要，产生额外模型用量，可能计费；不会额外创建可检索的会话。模型不可用或请求失败时不改草稿。
+
+确认来源主输入框仍挂载且能安全写入时，结果追加到草稿末尾，不替换选区、不自动发送。手机上主聊未挂载或目标不明时，请从侧聊复制结果并自行粘贴。无法确认写入结果时先检查草稿，以免重复粘贴。不会在重新打开主聊时自动重放。
+
+## 可选快捷按钮
+
+另外安装并启用 `@xzzpig/pi-roam-answer-foot` 后，可以在主聊回答下点击「在 BTW 中提问」，将选中文本或整条回答引用到普通新话题草稿。点击侧聊新增回答下的 ← 图标可快捷带回；若无法区分同一时间和内容的回答，请改从面板选择。未安装、停用或操作栏被其他插件覆盖时，仍可使用面板全部功能。

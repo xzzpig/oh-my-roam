@@ -1,0 +1,233 @@
+{
+  "$schema": "../schemas/subtree-metadata.schema.json",
+  "name": "btw",
+  "prefix": "plugins/btw",
+  "remote": "upstream-btw",
+  "source": "https://github.com/jan-bures/pi-roam-plugins",
+  "upstreamPath": "side-chat/plugin",
+  "ref": "main",
+  "upstreamCommit": "b8b2aee6e3654493e7985f37f01d70ee354e27f7",
+  "version": "0.1.0",
+  "identity": {
+    "upstreamPluginName": "local.side-chat",
+    "pluginName": "xzzpig.btw",
+    "strategy": "independent"
+  },
+  "squash": true,
+  "lastSyncedAt": "2026-12-29T23:56:57+08:00",
+  "notes": "仅导入插件子树，保留仓库根目录 Jan Bureš 的 MIT 许可证。",
+  "reapplyOnSync": [
+    "独立身份与工作区检查、许可证",
+    "并行只读侧聊、独立空历史和按来源续聊；只允许配置可用模型",
+    "公开按钮契约、草稿末尾追加与复制降级、无新会话摘要、双语和集成测试"
+  ],
+  "doNotReintroduce": [
+    "替换 Composer 或 AnswerFoot",
+    "拦截主聊发送",
+    "注册 /btw 或 /aside 输入补全",
+    "带回自动发送或未挂载排队重放",
+    "通过主聊预热模型或额外摘要会话"
+  ],
+  "knownDebt": [
+    {
+      "path": "README.md",
+      "state": "100644:566124c952ea54607987f92ddc575f3fc0c82029",
+      "reason": "说明 npm 安装、首次提问选模型、带回菜单和可选快捷图标"
+    },
+    {
+      "path": "answer-foot.tsx",
+      "state": "100644:84ddf25048ac6825f31828369526a5aab0c9896c",
+      "reason": "通过可选操作栏提供双向图标快捷按钮，保留提示和无障碍名称，仅允许唯一匹配的回答带回"
+    },
+    {
+      "path": "composer-wrap.tsx",
+      "state": "deleted",
+      "reason": "删除对原生发送和输入框组件的替换"
+    },
+    {
+      "path": "composers.ts",
+      "state": "100644:425fe15ef0a7ad29873ee2ada390804eea43a0c2",
+      "reason": "区分起始引用和来源编辑器，安全追加并读回"
+    },
+    {
+      "path": "contract.ts",
+      "state": "100644:7d61ce5c02c1c05dcdf59fbbee8d92034e961968",
+      "reason": "话题模式、问答与摘要，增加只读模型预览及首问可选配置"
+    },
+    {
+      "path": "contract.web.ts",
+      "state": "100644:a2a1ad8ebf01a22c32439a87c9c7857321271a43",
+      "reason": "独立侧栏命名空间及恢复路由"
+    },
+    {
+      "path": "fork.ts",
+      "state": "100644:d294e5fef99198ef666ba5bc13ec1ffa6a8d3d55",
+      "reason": "新增空历史话题且保留只读规则"
+    },
+    {
+      "path": "messages.ts",
+      "state": "100644:48a38dd4a5426762d9fe48228e2731c13e3cea4d",
+      "reason": "双语模式与操作菜单，移除底部只读提示文案"
+    },
+    {
+      "path": "new-command.ts",
+      "state": "100644:dae36e9d389a6a9963082d6a6eab1775f10c05bc",
+      "reason": "命令面板打开 BTW 而非总是新建"
+    },
+    {
+      "path": "package.json",
+      "state": "100644:8a89558f5aa50fdcdcca39f72b12d4adf4fa5216",
+      "reason": "独立公开包、宿主 peer、检查脚本、契约导出与源码发布范围"
+    },
+    {
+      "path": "plugin.json",
+      "state": "100644:38b2639f3bcb1ab8e0d7d31d669bf2019d341562",
+      "reason": "本地身份、默认开启和宿主依赖"
+    },
+    {
+      "path": "plugin.ts",
+      "state": "100644:87817b5d3ea035e6f09aa4303a38711c13a47682",
+      "reason": "使用本地 maker 名称"
+    },
+    {
+      "path": "side-chat-pane.tsx",
+      "state": "100644:0b8d1f587033a905fc624a0b1673c760791a09fc",
+      "reason": "话题恢复、草稿隔离、首问配置与带回；桌面上弹菜单、手机原生面板，移除只读提示行"
+    },
+    {
+      "path": "side-command.ts",
+      "state": "deleted",
+      "reason": "删除斜杠解析"
+    },
+    {
+      "path": "slash-list.tsx",
+      "state": "deleted",
+      "reason": "删除会误导用户的主聊补全"
+    },
+    {
+      "path": "web.tsx",
+      "state": "100644:c0cb153b201b11104473f107d420d3115f945a0b",
+      "reason": "只开放显式按钮和命令路由，禁用空路由菜单，注册操作栏与本地化"
+    },
+    {
+      "path": "worker.ts",
+      "state": "100644:87ac4d2473c6c23306f0ff7ecd0adc4b60e5e160",
+      "reason": "校验来源、配置权限和话题归属，提交首问前应用配置，提供带回服务"
+    },
+    {
+      "path": "LICENSE",
+      "state": "100644:825786a7646db67e60e74738e52598076688ee86",
+      "reason": "复制上游原始 SHA 的 MIT 署名"
+    },
+    {
+      "path": "answer-foot-contract.web.ts",
+      "state": "100644:fe47bdb78b3bca324e3db4101822ed6792bede47",
+      "reason": "可选操作栏协议副本，无运行时依赖"
+    },
+    {
+      "path": "delivery.tsx",
+      "state": "100644:54185faedcefd102403235138bb8670ce2951ec7",
+      "reason": "统一交付和可手选的复制降级"
+    },
+    {
+      "path": "format.ts",
+      "state": "100644:9b6dbaf0f15af0787ce33ae1e26cd1c552c56afb",
+      "reason": "生成整段和单条文本并识别时间冲突"
+    },
+    {
+      "path": "handoff.ts",
+      "state": "100644:2b65f34fdfb3df4b72c12ccdd92904d5a00e5e93",
+      "reason": "提取边界后的人类文本和已完成回答，未完成的原生回答只参与操作栏冲突检测"
+    },
+    {
+      "path": "history.ts",
+      "state": "100644:234950e25bd974247b4984d2d943e44d0aaaca54",
+      "reason": "按来源恢复和隔离草稿键"
+    },
+    {
+      "path": "open.tsx",
+      "state": "100644:c2af5a3cbb99676fa4a3986b837bc952f4343af4",
+      "reason": "原生按钮与主编辑器登记"
+    },
+    {
+      "path": "picker.tsx",
+      "state": "100644:5f38c209d12610a113bffbe19ec91f30c77c0230",
+      "reason": "共用首问预览和已建话题模型选择器，限制可用模型与思考强度"
+    },
+    {
+      "path": "settings.ts",
+      "state": "100644:6cea6bcc2f3870e46a7fb83a4e47a2b901e13351",
+      "reason": "只读探测主聊当前模型与运行时可选项，仅向有效旁聊写入配置"
+    },
+    {
+      "path": "summary.ts",
+      "state": "100644:896875b8ad360bbb7b68b1e7889e8fb17d8d5d52",
+      "reason": "现有话题内一次性模型任务，重启放弃"
+    },
+    {
+      "path": "test/actions.test.tsx",
+      "state": "100644:bb72f17d1c4d2dc41917bcb47df1ad49edadbe0f",
+      "reason": "验证图标按钮、双向操作、可选依赖、索引刷新与歧义隐藏"
+    },
+    {
+      "path": "test/delivery.test.tsx",
+      "state": "100644:eb0f4e320c0fb2d69a4e7a65133f2acb06fcfa68",
+      "reason": "真实编辑器选区、芯片和重挂验证"
+    },
+    {
+      "path": "test/fork.test.ts",
+      "state": "100644:514d0391bbdcd87baf8f5d3f68fd276f9c5a9d66",
+      "reason": "并行隔离与只读工具验证"
+    },
+    {
+      "path": "test/handoff.test.ts",
+      "state": "100644:b83f6fe03ec8719081dee2a41662288047fdb843",
+      "reason": "验证问答顺序、内容过滤及截断、中止、错误与完整回答的混合冲突"
+    },
+    {
+      "path": "test/history.test.ts",
+      "state": "100644:f932bc6d83608866d951b8305ae902d908a0df54",
+      "reason": "续聊与草稿隔离测试"
+    },
+    {
+      "path": "test/models.test.ts",
+      "state": "100644:3c909076dd9edceeada92770657e207e93d92d4c",
+      "reason": "验证首问预览不建话题及已加载模型、权限和主聊隔离"
+    },
+    {
+      "path": "test/open.test.tsx",
+      "state": "100644:32c4d7f3c984999bbe1ceaad2a208d92a6684427",
+      "reason": "原生按钮请求恢复话题且不拦截主聊发送"
+    },
+    {
+      "path": "test/summary.test.ts",
+      "state": "100644:30b5c078739fa18dd8c7cb64564aa33c15931f38",
+      "reason": "无工具摘要及中断不重放验证"
+    },
+    {
+      "path": "transfer.tsx",
+      "state": "100644:fe0808d59c09e43f7c0327c534a86bc25388e5b9",
+      "reason": "按话题和版本刷新带回菜单数据，摘要在话题内运行，成功后收起菜单"
+    },
+    {
+      "path": "tsconfig.json",
+      "state": "100644:8b6fbbb3d05d0d7765c7b3d181a01b3bda19c2b3",
+      "reason": "使用宿主插件类型配置"
+    },
+    {
+      "path": "test/picker.test.tsx",
+      "state": "100644:59d3588446f09428ab25ba3bf1cd12519142cbd6",
+      "reason": "先预览和选择再建旁聊，验证首条实际请求使用所选模型且不改变主聊"
+    },
+    {
+      "path": "side-chat.module.css",
+      "state": "100644:d7814db331975c18d9e018fac4d2b39fc9669284",
+      "reason": "单行工具栏和上下文切换；桌面菜单按内容定宽，操作左对齐并整行高亮"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "state": "100644:819b92c589d85d6eb6c4c8956ed9aea3271c5243",
+      "reason": "记录独立包首发功能、兼容性和迁移边界"
+    }
+  ]
+}

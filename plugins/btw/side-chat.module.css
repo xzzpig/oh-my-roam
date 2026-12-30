@@ -41,16 +41,75 @@
 .bar {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
 }
 
-.readOnly {
-	display: inline-flex;
+.picker {
+	display: flex;
 	align-items: center;
+	min-inline-size: 0;
+	margin-inline-end: auto;
+}
+
+.model, .model > * {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mode {
+	display: flex;
+	flex: none;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.trigger, .mode button, .level {
+	font: inherit;
+	border: 0;
+	color: inherit;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	min-block-size: var(--semantic-dimension-size-medium);
+	white-space: nowrap;
+	cursor: pointer;
+	flex: none;
+}
+
+.mode button[aria-pressed="true"], .trigger:hover, .level:hover {
+	color: var(--semantic-color-text-primary);
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.popup {
+	inline-size: max-content;
+	max-inline-size: 90vw;
+	max-block-size: min(80vh, var(--available-height, 80vh));
+	overflow: auto;
+}
+
+.menu {
+	display: grid;
+	box-sizing: border-box;
 	gap: var(--semantic-dimension-space-gap-x-small);
-	padding-inline-start: var(--semantic-dimension-space-padding-small);
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
+	padding: var(--semantic-dimension-space-padding-x-small);
+	min-inline-size: min(11rem, 90vw);
+}
+
+.menu button {
+	inline-size: 100%;
+	justify-content: flex-start;
+	text-align: start;
+}
+
+.menu select {
+	inline-size: min(17rem, 80vw);
 }
 
 .rows {
