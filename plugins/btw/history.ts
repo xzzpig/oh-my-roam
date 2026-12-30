@@ -26,3 +26,12 @@ export function recent(key: string) {
 }
 export const draftKey = (session: string, main: string, independent: boolean) =>
   `${topicKey(session, main)}/${independent ? "independent" : "snapshot"}`;
+
+// A loading list is not an empty history. Do not open a draft until it resolves.
+export function resumeTarget(
+  chats: readonly SideChat[] | undefined,
+  main: string,
+  last: string | null,
+) {
+  return chats && (remembered(chats, main, last) ?? "new");
+}

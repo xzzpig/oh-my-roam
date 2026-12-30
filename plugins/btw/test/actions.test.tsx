@@ -11,11 +11,15 @@ import {
   SessionSideProvider,
   type ComposerHandle,
 } from "@earendil-works/pi-roam/v1/web/transcript";
-import { componentOf, Components } from "@earendil-works/pi-roam/v1/web";
+import {
+  componentOf,
+  Components,
+  useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import manager from "../../answer-foot/web.tsx";
 import { answerAction } from "../answer-foot-contract.web.ts";
 import { AddToChat, SideAnswerFoot } from "../answer-foot.tsx";
-import { composerShown, startComposer } from "../composers.ts";
+import { composerShown, startComposer, switchForQuote } from "../composers.ts";
 import { messages } from "../messages.ts";
 import { cloneElement, useState } from "react";
 import { Transfer, useTurnIndex } from "../transfer.tsx";
@@ -72,17 +76,19 @@ for (const mode of ["enabled", "absent", "disabled", "other"])
     const bring = (text: string) => sent.push(text);
     const opened: unknown[] = [];
     const quotes: unknown[] = [];
+    let independent = true;
+    const key = startComposer("test");
     t.after(
-      composerShown(startComposer("test"), {
-        quote: (q: unknown) => quotes.push(q),
-      } as unknown as ComposerHandle),
+      switchForQuote(key, () => {
+        independent = false;
+      }),
     );
     page.render(
       <SessionSideProvider
         value={{
           area: "test",
           open(...args: unknown[]) {
-            assert.equal(args[1], undefined);
+            assert.equal(args[1], "new");
             opened.push(args);
           },
         }}
@@ -126,6 +132,13 @@ for (const mode of ["enabled", "absent", "disabled", "other"])
     if (enabled) {
       const ask = page.screen.getByLabelText("Ask in side chat");
       ask.click();
+      assert.equal(independent, false);
+      assert.equal(quotes.length, 0);
+      t.after(
+        composerShown(key, {
+          quote: (q: unknown) => quotes.push(q),
+        } as unknown as ComposerHandle),
+      );
       const node = document.querySelector("article p")!.firstChild!;
       document.getSelection()!.setBaseAndExtent(node, 0, node, 5);
       ask.click();
@@ -227,3 +240,35 @@ test("colliding native feet stay hidden while panel and unique answers still wor
   for (const button of buttons) await page.user.click(button);
   assert.deepEqual(sent, [row.text, "unique"]);
 });
+
+function DefaultTitle() {
+  const { t } = useMessages(messages);
+  return <span>{t("title")}</span>;
+}
+for (const [language, title, ask] of [
+  ["en", "BTW", "Ask in side chat"],
+  ["zh-Hans", "旁聊", "在旁聊中提问"],
+  ["zh-Hant", "BTW", "Ask in side chat"],
+] as const) {
+  test(`title and shortcut: ${language}`, async (t) => {
+    const page = await pageStandIns(
+      {
+        language,
+        facets: [
+          { name: "xzzpig.btw", facet: btw },
+          { name: "xzzpig.answer-foot", facet: manager },
+        ],
+      },
+      ctx,
+    );
+    t.after(() => page.close(ctx));
+    page.render(
+      <SessionSideProvider value={{ area: "test", open() {} }}>
+        <DefaultTitle />
+        {foot}
+      </SessionSideProvider>,
+    );
+    await page.screen.findByText(title);
+    assert.ok(page.screen.getByLabelText(ask));
+  });
+}

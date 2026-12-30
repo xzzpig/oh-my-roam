@@ -4,7 +4,7 @@ import { PluginTexts, command, ForumIcon, useMessages } from "@earendil-works/pi
 import { composerPart, entryRenderer, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { answerAction } from "./answer-foot-contract.web.ts";
 import { SideAnswerFoot } from "./answer-foot.tsx";
-import { OpenBTW } from "./open.tsx";
+import { DraftConnection } from "./open.tsx";
 import { StartEntry } from "./contract.ts";
 import { SideChatPane } from "./contract.web.ts";
 import { detailsSection } from "./details-contract.ts";
@@ -19,7 +19,7 @@ export default defineFacet((_host, self) => {
 	self.contribute(PluginTexts, [
 		{
 			locale: "zh-Hans",
-			plugins: { [messages.namespace]: { title: "BTW", description: "在只读侧聊中追问，按需将回答带回主聊草稿。" } },
+			plugins: { [messages.namespace]: { title: "旁聊", description: "在只读旁聊中追问，按需将回答带回主聊草稿。" } },
 		},
 	]);
 	self.contribute(SessionParts, [
@@ -29,15 +29,14 @@ export default defineFacet((_host, self) => {
 			icon: ForumIcon,
 			component: SideChatPaneView,
 			route: sideChatRoute,
-			// The generic + menu supplies no topic; reserve that route for explicit new drafts.
-			opens: "open",
+			opens: "menu",
 			tabs: "each",
 			tabName: SideChatTabName,
 			commands: SideChatCommands,
 		}),
 	]);
 	answerAction(self, { id: sideChatPlugin.id("answer"), order: 10, component: SideAnswerFoot });
-	composerPart(self, { slot: "controls", part: sideChatPlugin.id("open"), component: OpenBTW });
+	composerPart(self, { slot: "below", part: sideChatPlugin.id("open"), component: DraftConnection });
 	command(self, NewSideChat);
 	entryRenderer(self, StartEntry, StartMarker);
 	detailsSection(self, {

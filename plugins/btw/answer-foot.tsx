@@ -34,7 +34,7 @@ export function SideAnswerFoot(props: AnswerFootProps) {
 	} else if (side !== undefined && quote !== null) {
 		const ask = (event: MouseEvent<HTMLElement>) => {
 			const selected = selectedIn(event.currentTarget.closest("article"));
-			side.open(SideChatPane, undefined);
+			side.open(SideChatPane, "new");
 			quoteInto(startComposer(side.area), selected === "" ? whole : { kind: "text", markdown: selected });
 		};
 		action = <Action icon={<ForumIcon />} label={t("askInSide")} onClick={ask} />;

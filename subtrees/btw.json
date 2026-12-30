@@ -18,26 +18,28 @@
   "notes": "仅导入插件子树，保留仓库根目录 Jan Bureš 的 MIT 许可证。",
   "reapplyOnSync": [
     "独立身份与工作区检查、许可证",
-    "并行只读侧聊、独立空历史和按来源续聊；只允许配置可用模型",
-    "公开按钮契约、草稿末尾追加与复制降级、无新会话摘要、双语和集成测试"
+    "并行只读旁聊、独立空历史和按来源续聊；只允许配置可用模型",
+    "公开按钮契约、草稿末尾追加与复制降级、无新会话摘要、双语和集成测试",
+    "标签栏＋和命令面板按来源恢复；显式新建及引用走 new；below 无界面登记编辑器；简体名称旁聊"
   ],
   "doNotReintroduce": [
     "替换 Composer 或 AnswerFoot",
     "拦截主聊发送",
     "注册 /btw 或 /aside 输入补全",
     "带回自动发送或未挂载排队重放",
-    "通过主聊预热模型或额外摘要会话"
+    "通过主聊预热模型或额外摘要会话",
+    "发送区旁聊按钮、空路径直接新建或引用进入旧话题"
   ],
   "knownDebt": [
     {
       "path": "README.md",
-      "state": "100644:566124c952ea54607987f92ddc575f3fc0c82029",
-      "reason": "说明 npm 安装、首次提问选模型、带回菜单和可选快捷图标"
+      "state": "100644:e42bf225e63cc55b800c204c29d1b0bb3339ed31",
+      "reason": "说明旁聊菜单与恢复、新建、模型权限、带回与可选快捷操作"
     },
     {
       "path": "answer-foot.tsx",
-      "state": "100644:84ddf25048ac6825f31828369526a5aab0c9896c",
-      "reason": "通过可选操作栏提供双向图标快捷按钮，保留提示和无障碍名称，仅允许唯一匹配的回答带回"
+      "state": "100644:6e31a5ca42d620835e0d5adc89ea3b18f5e0a272",
+      "reason": "可选双向图标仅带回唯一回答，引用走 new 草稿"
     },
     {
       "path": "composer-wrap.tsx",
@@ -56,8 +58,8 @@
     },
     {
       "path": "contract.web.ts",
-      "state": "100644:a2a1ad8ebf01a22c32439a87c9c7857321271a43",
-      "reason": "独立侧栏命名空间及恢复路由"
+      "state": "100644:1de8b8f5d2acf1b32e5267642324f950b5e76ead",
+      "reason": "独立身份下区分空路径恢复、旧 resume、new 和具体话题"
     },
     {
       "path": "fork.ts",
@@ -66,8 +68,8 @@
     },
     {
       "path": "messages.ts",
-      "state": "100644:48a38dd4a5426762d9fe48228e2731c13e3cea4d",
-      "reason": "双语模式与操作菜单，移除底部只读提示文案"
+      "state": "100644:4f731500423985e1062a0b777989b5cd3861d0b1",
+      "reason": "补足旁聊模型、带回和历史文案，简体使用旁聊，英文保留 BTW"
     },
     {
       "path": "new-command.ts",
@@ -76,12 +78,12 @@
     },
     {
       "path": "package.json",
-      "state": "100644:8a89558f5aa50fdcdcca39f72b12d4adf4fa5216",
+      "state": "100644:4187f1c8283e288cccf69b7c3b9aedaa9f9137d6",
       "reason": "独立公开包、宿主 peer、检查脚本、契约导出与源码发布范围"
     },
     {
       "path": "plugin.json",
-      "state": "100644:38b2639f3bcb1ab8e0d7d31d669bf2019d341562",
+      "state": "100644:a2523b2118edf2ed3974aff921a4cbe7153a76a7",
       "reason": "本地身份、默认开启和宿主依赖"
     },
     {
@@ -91,8 +93,8 @@
     },
     {
       "path": "side-chat-pane.tsx",
-      "state": "100644:0b8d1f587033a905fc624a0b1673c760791a09fc",
-      "reason": "话题恢复、草稿隔离、首问配置与带回；桌面上弹菜单、手机原生面板，移除只读提示行"
+      "state": "100644:c23be6f0e8307aaefbdf98cff4189f1f91cd6df1",
+      "reason": "按来源恢复并清理临时标签，区分显式新建，保留草稿隔离、模型与带回菜单"
     },
     {
       "path": "side-command.ts",
@@ -106,8 +108,8 @@
     },
     {
       "path": "web.tsx",
-      "state": "100644:c0cb153b201b11104473f107d420d3115f945a0b",
-      "reason": "只开放显式按钮和命令路由，禁用空路由菜单，注册操作栏与本地化"
+      "state": "100644:89ab60597f59cd3e0b33fde7f792e4319f9dd63a",
+      "reason": "注册原生标签栏菜单、命令、可选操作栏、简体旁聊名称和沿用 open 键的 below 编辑器连接"
     },
     {
       "path": "worker.ts",
@@ -141,13 +143,13 @@
     },
     {
       "path": "history.ts",
-      "state": "100644:234950e25bd974247b4984d2d943e44d0aaaca54",
-      "reason": "按来源恢复和隔离草稿键"
+      "state": "100644:1150839d465e145bbc5264018dc850d425e7b747",
+      "reason": "等待历史就绪后按来源恢复或回退，隔离草稿键"
     },
     {
       "path": "open.tsx",
-      "state": "100644:c2af5a3cbb99676fa4a3986b837bc952f4343af4",
-      "reason": "原生按钮与主编辑器登记"
+      "state": "100644:c46ea1b72fcde5ced968a010f80719b365e4f37a",
+      "reason": "below 无界面登记当前主聊编辑器，排除旁聊自身"
     },
     {
       "path": "picker.tsx",
@@ -166,13 +168,13 @@
     },
     {
       "path": "test/actions.test.tsx",
-      "state": "100644:bb72f17d1c4d2dc41917bcb47df1ad49edadbe0f",
-      "reason": "验证图标按钮、双向操作、可选依赖、索引刷新与歧义隐藏"
+      "state": "100644:cd1367d48c37abea9dde840efe3f0f99cb304c96",
+      "reason": "覆盖引用新草稿、独立模式切换、三语言提示、可选图标与歧义隐藏"
     },
     {
       "path": "test/delivery.test.tsx",
-      "state": "100644:eb0f4e320c0fb2d69a4e7a65133f2acb06fcfa68",
-      "reason": "真实编辑器选区、芯片和重挂验证"
+      "state": "100644:61dd2d12931f8d597fc69e52a4d336b63e5ce90f",
+      "reason": "验证无损追加、复制不重放、两种交付角色标签一致"
     },
     {
       "path": "test/fork.test.ts",
@@ -186,8 +188,8 @@
     },
     {
       "path": "test/history.test.ts",
-      "state": "100644:f932bc6d83608866d951b8305ae902d908a0df54",
-      "reason": "续聊与草稿隔离测试"
+      "state": "100644:df42304db2175a49e955a00ffa56820a00a51642",
+      "reason": "验证加载中、无历史、失效回退和来源隔离"
     },
     {
       "path": "test/models.test.ts",
@@ -196,8 +198,8 @@
     },
     {
       "path": "test/open.test.tsx",
-      "state": "100644:32c4d7f3c984999bbe1ceaad2a208d92a6684427",
-      "reason": "原生按钮请求恢复话题且不拦截主聊发送"
+      "state": "100644:cf8345653b08940633639b16210c8e5ee0c559be",
+      "reason": "验证空路径和旧路径清理、无可见控件、排除旁聊编辑器及发送不受影响"
     },
     {
       "path": "test/summary.test.ts",
@@ -226,8 +228,13 @@
     },
     {
       "path": "CHANGELOG.md",
-      "state": "100644:819b92c589d85d6eb6c4c8956ed9aea3271c5243",
-      "reason": "记录独立包首发功能、兼容性和迁移边界"
+      "state": "100644:13d92d1f53c3310d0f61f5b7d3abff61d9cc3217",
+      "reason": "首次发布记录使用标签栏和命令面板入口"
+    },
+    {
+      "path": "details-section.tsx",
+      "state": "100644:99dad4aabfe69f896888be7d1de0a3dd3bf41ee7",
+      "reason": "详情新建明确传 new，不恢复已有话题"
     }
   ]
 }

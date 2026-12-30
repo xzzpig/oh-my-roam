@@ -2,7 +2,7 @@
   "name": "xzzpig.btw",
   "title": "BTW",
   "description": "Ask in a separate read-only conversation and bring answers back to your draft.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "default": "on",
   "requires": [
     "pi.transcript",

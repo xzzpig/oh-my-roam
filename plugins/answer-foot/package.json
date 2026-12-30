@@ -1,6 +1,6 @@
 {
   "name": "@xzzpig/pi-roam-answer-foot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Combine plugin actions below answers alongside native controls.",
   "license": "Apache-2.0",

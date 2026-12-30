@@ -1,13 +1,15 @@
 # Answer Foot
 
-`@xzzpig/pi-roam-answer-foot` 是独立 Roam 插件，默认关闭。启用 `xzzpig.answer-foot` 后，由它替换 `AnswerFoot`，沿用内置复制、引用和时间展示，在引用后组合其他插件的操作。不需要安装 BTW。另一个直接替换操作栏的插件可能胜出，此时这里注册的按钮不显示。
+Answer Foot 让多个插件在回答下方共用一个操作栏。它保留原生的复制、引用和时间显示，将其他插件提供的快捷按钮排在引用按钮之后。
+
+Answer Foot 默认关闭。启用后，它会替换 Roam 的 `AnswerFoot` 组件。若其他插件也替换该组件，Roam 只会采用其中一个替换；如果采用的是其他插件的实现，通过 Answer Foot 注册的按钮就不会显示。
 
 ## 安装
 
-需要 Pi Roam 1.11.0 或兼容的 1.x 版本。npm 版本发布后，运行：
+需要 Pi Roam 1.11.0 或兼容的 1.x 版本。运行以下命令安装：
 
 ```sh
-pi-roam plugin install npm:@xzzpig/pi-roam-answer-foot@0.1.0
+pi-roam plugin install npm:@xzzpig/pi-roam-answer-foot@0.1.1
 ```
 
 安装后在 Roam 插件页启用 Answer Foot。只有接入该协议的插件提供操作时，才会出现新按钮。

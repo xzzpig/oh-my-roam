@@ -5,7 +5,8 @@ import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import { ids, ROOT_CONVERSATION } from "@earendil-works/pi-roam/v1/testing";
 import { pageStandIns } from "@earendil-works/pi-roam/v1/testing/page";
 import { SessionSideProvider } from "@earendil-works/pi-roam/v1/web/transcript";
-import { OpenBTW } from "../open.tsx";
+import { DraftConnection } from "../open.tsx";
+import { handoff } from "../format.ts";
 import { begin, CopyResult } from "../delivery.tsx";
 import { capture, registerEditor, chatComposer } from "../composers.ts";
 test("real editor preserves remembered selection, chip and text; detached delivery stays copy-only", async (t) => {
@@ -31,7 +32,7 @@ test("real editor preserves remembered selection, chip and text; detached delive
         }}
       >
         <Composer.Prompt aria-label="message" />
-        <OpenBTW
+        <DraftConnection
           where={{
             session,
             workspace: session,
@@ -45,7 +46,7 @@ test("real editor preserves remembered selection, chip and text; detached delive
       <CopyResult topic="mobile" />
     </SessionSideProvider>,
   );
-  await page.screen.findByRole("button", { name: "BTW" });
+  await page.screen.findByLabelText("message");
   const editor = ref.current!;
   const field = page.screen.getByLabelText("message");
   field.focus();
@@ -56,14 +57,24 @@ test("real editor preserves remembered selection, chip and text; detached delive
   document.getSelection()!.setBaseAndExtent(node, 1, node, 4);
   document.dispatchEvent(new Event("selectionchange"));
   page.screen.getByText("blur").focus();
-  delayed("summary");
-  await page.screen.findByDisplayValue("summary");
+  const thread = handoff(
+    [false, true].map((answer, id) => ({
+      id,
+      answer,
+      key: "",
+      text: answer ? "回答" : "提问",
+      inherited: false,
+    })),
+  );
+  assert.equal(thread, "User: 提问\n\nBTW: 回答");
+  delayed(thread);
+  await page.screen.findByDisplayValue("User: 提问 BTW: 回答");
   assert.deepEqual(editor.getValue(), ["before", chip, "after"]);
   const append = capture(source);
   await Promise.resolve();
-  assert.ok(append("answer"));
+  assert.ok(append(thread));
   assert.ok(!append("answer"));
-  assert.deepEqual(editor.getValue(), ["before", chip, "after\n\nanswer"]);
+  assert.deepEqual(editor.getValue(), ["before", chip, `after\n\n${thread}`]);
   assert.equal(sent, 0);
 });
 test("ambiguous, replaced and refused targets never replay", () => {

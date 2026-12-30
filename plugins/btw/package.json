@@ -1,6 +1,6 @@
 {
   "name": "@xzzpig/pi-roam-btw",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Ask in a separate read-only conversation and bring answers back to your draft.",
   "license": "MIT",

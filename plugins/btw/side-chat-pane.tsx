@@ -42,7 +42,7 @@ import { AddToChat } from "./answer-foot.tsx";
 import { ChatRows } from "./chat-rows.tsx";
 import { chatComposer, composerShown, switchForQuote, startComposer } from "./composers.ts";
 import { type SideChat, SideChats } from "./contract.ts";
-import { remembered, remember, recent, topicKey, draftKey } from "./history.ts";
+import { resumeTarget, remember, recent, topicKey, draftKey } from "./history.ts";
 import { begin, CopyResult } from "./delivery.tsx";
 import { Transfer, useTurns, useSummary } from "./transfer.tsx";
 import { Picker } from "./picker.tsx";
@@ -55,7 +55,7 @@ import styles from "./side-chat.module.css";
 /** The pane's piece of the address: a conversation's key, checked, or nothing. */
 export const sideChatRoute: RouteShape<Topic> = {
 	parse: ([key, ...inner]) => {
-		if (key === "resume") return { value: key, inner };
+		if (key === "resume" || key === "new") return { value: key, inner };
 		if (key === undefined) return { value: undefined, inner: [] };
 		return checkValue(ConversationKey, key) === undefined ? { value: key as ConversationKey, inner } : undefined;
 	},
@@ -71,26 +71,28 @@ export function SideChatPaneView({ session, conversation: main, route }: SidePar
 	const key = topicKey(session, main);
 	const [independent, setIndependent] = useState(false);
 	const list = hold.kind === "ready" ? hold.held.data.chats : undefined;
-	const shown = route.value === "resume" ? remembered(list ?? [], main, recent(key)) : route.value;
+	const shown = route.value;
+	const restoring = shown === undefined || shown === "resume";
 	const { replace } = route;
 	useEffect(() => {
-		if (!list) return;
-		if (route.value === "resume") replace(shown);
-		// Closing a tab can reveal a sibling without the user choosing it. Never save that implicit mount.
-	}, [list, replace, route.value, shown]);
+		if (!restoring) return;
+		const target = resumeTarget(list, main, recent(key));
+		if (target !== undefined) replace(target);
+	}, [restoring, list, main, key, replace]);
 	const tabs = useSessionTabs();
-	// With tabs: "each", replace opens a second tab. Retire the transient lookup route only after the move.
-	const resume = tabs?.views.find(({ pane }) => pane.endsWith(`${SideChatPane.part}/resume`))?.pane;
+	// With tabs: "each", wait for the destination to take focus before retiring lookup tabs.
 	useEffect(() => {
-		if (route.value !== "resume" && resume !== undefined) tabs?.close([resume]);
-	}, [route.value, resume, tabs]);
-	const start = tabs?.views.find(({ pane }) => isTabOf(pane, undefined))?.pane;
+		if (!tabs || restoring || !isTabOf(tabs.shown, shown)) return;
+		const lookups = tabs.views.map(({ pane }) => pane).filter(isLookupTab);
+		if (lookups.length) tabs.close(lookups);
+	}, [tabs, restoring, shown]);
+	const start = tabs?.views.find(({ pane }) => isTabOf(pane, "new"))?.pane;
 	// The start page gives way to the chat it opened: a tab each would leave an empty one behind every question. Closed
 	// from here, once the chat shows: closed in the same step, the move to the chat is lost.
 	useEffect(() => {
-		if (shown === undefined || !openedFromStart.delete(topicKey(session, shown))) return;
+		if (restoring || shown === "new" || !openedFromStart.delete(topicKey(session, shown))) return;
 		if (start !== undefined) tabs?.close([start]);
-	}, [session, shown, start, tabs]);
+	}, [session, shown, start, tabs, restoring]);
 	switch (hold.kind) {
 		case "loading":
 			return null;
@@ -99,10 +101,11 @@ export function SideChatPaneView({ session, conversation: main, route }: SidePar
 		case "failed":
 			return <ErrorLine text={hold.error} />;
 	}
+	if (restoring) return null;
 	const chats = hold.held.data.chats.filter((c) => c.from === main);
 	const can = hold.held.can.send;
 	const own = tabs?.views.find(({ pane }) => isTabOf(pane, shown))?.pane;
-	if (shown === undefined) {
+	if (shown === "new") {
 		const open = (conversation: ConversationKey) => {
 			remember(key, conversation);
 			openedFromStart.add(topicKey(session, conversation));
@@ -128,7 +131,7 @@ export function SideChatPaneView({ session, conversation: main, route }: SidePar
 		);
 	}
 	const chat = chats.find(({ conversation }) => conversation === shown);
-	const all = () => replace(undefined);
+	const all = () => replace("new");
 	if (chat === undefined)
 		return (
 			<div className={styles.gone}>
@@ -155,8 +158,12 @@ const openedFromStart = new Set<string>();
  * Whether tab `pane` is this entry's at `shown`. The coding app tells a view its piece but not its tab, whose id ends
  * with the piece; should that change, the tab only stays open.
  */
-function isTabOf(pane: string, shown: ConversationKey | undefined): boolean {
-	return pane.endsWith(shown === undefined ? SideChatPane.part : `${SideChatPane.part}/${shown}`);
+function isTabOf(pane: string, shown: Topic): boolean {
+	return pane.endsWith(shown === undefined ? `:${SideChatPane.part}` : `:${SideChatPane.part}/${shown}`);
+}
+
+export function isLookupTab(pane: string) {
+	return isTabOf(pane, undefined) || isTabOf(pane, "resume");
 }
 
 /** The start page: what a side chat is, the earlier ones, and with `start` (Send) the composer. */
@@ -407,6 +414,6 @@ export function SideChatTabName({ session, value, onName }: SideTabNameProps<Top
 }
 
 export function SideChatCommands({ open }: SideCommandsProps<Topic>) {
-	useCommand(NewSideChat, () => open("resume"));
+	useCommand(NewSideChat, () => open());
 	return null;
 }

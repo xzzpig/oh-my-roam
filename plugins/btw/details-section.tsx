@@ -25,7 +25,7 @@ export function SideChatsSection({ session }: { readonly session: SessionId }) {
 					className={styles.fold}
 					density="compact"
 					hierarchy="tertiary"
-					onClick={() => side.open(SideChatPane, undefined)}
+					onClick={() => side.open(SideChatPane, "new")}
 				>
 					<AddIcon />
 					{t("newChat")}
