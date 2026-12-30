@@ -4,16 +4,17 @@
 
 ## 插件
 
-| 插件                                           | 可以做什么                                                                          |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [AxonHub](plugins/axonhub/README.md)           | 自动发现可用模型，自定义模型参数，从 Pi 导入已有配置，或让 Agent 帮你补齐缺失设置。 |
-| [Ask](plugins/ask/README.md)                   | 在会话或收件箱中回答结构化问卷，添加备注并请求解释。                                |
-| [BTW](plugins/btw/README.md)                   | 不打断主任务，打开只读侧聊，将回答、整段问答或摘要带回主聊草稿。                    |
-| [Answer Foot](plugins/answer-foot/README.md)   | 在回答下整合多个插件的快捷按钮，保留原生操作。默认关闭。                            |
-| [Continue](plugins/continue/README.md)         | 主会话中断后点击继续，无需额外发送一条消息。                                        |
-| [Fast Mode](plugins/fast-mode/README.md)       | 默认启用。管理员配置模型规则后，可在对话中手动开启优先推理，可能额外计费。          |
-| [Model Agents](plugins/model-agents/README.md) | 默认关闭。启用后按连接名和模型自动追加系统指令。                                    |
-| [Public URL](plugins/public-url/README.md)     | 通过环境变量为 Roam 授权一个 HTTPS 域名。                                           |
+| 插件                                           | 可以做什么                                                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AxonHub](plugins/axonhub/README.md)           | 自动发现可用模型，自定义模型参数，从 Pi 导入已有配置，或让 Agent 帮你补齐缺失设置。                                                                  |
+| [Ask](plugins/ask/README.md)                   | 在会话或收件箱中回答结构化问卷，添加备注并请求解释。                                                                                                 |
+| [BTW](plugins/btw/README.md)                   | 不打断主任务，打开只读侧聊，将回答、整段问答或摘要带回主聊草稿。                                                                                     |
+| [Answer Foot](plugins/answer-foot/README.md)   | 在回答下整合多个插件的快捷按钮，保留原生操作。默认关闭。                                                                                             |
+| [Continue](plugins/continue/README.md)         | 主会话中断后点击继续，无需额外发送一条消息。                                                                                                         |
+| [Fast Mode](plugins/fast-mode/README.md)       | 默认启用。管理员配置模型规则后，可在对话中手动开启优先推理，可能额外计费。                                                                           |
+| [Model Agents](plugins/model-agents/README.md) | 默认关闭。启用后按连接名和模型自动追加系统指令。                                                                                                     |
+| [Public URL](plugins/public-url/README.md)     | 通过环境变量为 Roam 授权一个 HTTPS 域名。                                                                                                            |
+| [Web Access](plugins/web-access/README.md)     | 默认关闭。手动创建并授权搜索服务实例，支持独立选用兼容 Responses 联网搜索的模型。会话 Worker 直连公网网页或 PDF，无需机器 Work；部署需限制内网出口。 |
 
 ## 开始使用
 

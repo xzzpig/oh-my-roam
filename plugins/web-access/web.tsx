@@ -1,17 +1,33 @@
+import { MakeProvider, ProviderSettings } from "./provider-settings.tsx";
+import {
+  CheckRow,
+  PublicIcon,
+  SearchIcon,
+  thingPage,
+} from "@earendil-works/pi-roam/v1/web";
 import { cards } from "./cards.tsx";
 import { Settings } from "./settings.tsx";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { CheckRow, DescriptionIcon } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
-import { kind, names, messages } from "./contract.ts";
+import { kind, names, messages, service } from "./contract.ts";
 export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
   cards(self);
+  thingPage(self, service, {
+    title: messages.message("serviceTitle"),
+    icon: SearchIcon,
+    configuration: true,
+    views: [],
+    make: { component: MakeProvider },
+    settings: { component: ProviderSettings },
+  });
   switchesPage(self, kind, {
     makeRow: CheckRow,
-    more: Settings,
+    more: (props) => (
+      <Settings key={`${props.workspace}:${props.thing}`} {...props} />
+    ),
     title: messages.message("title"),
-    icon: DescriptionIcon,
+    icon: PublicIcon,
     switches: names,
     note: messages.message("note"),
     hiddenLine: messages.message("hidden"),

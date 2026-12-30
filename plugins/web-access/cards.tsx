@@ -9,6 +9,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { messages, names, kind } from "./contract.ts";
 import { safeURL, citations, type CardData } from "./sources.ts";
+import { useText } from "./locale.ts";
 import styles from "./search.module.css";
 const words = {
   web_search: "searched",
@@ -29,6 +30,7 @@ function Preview({
   number: string;
   status: string;
 }) {
+  const t = useText();
   const u = safeURL(url);
   if (!u) return null;
   return (
@@ -39,17 +41,23 @@ function Preview({
       </summary>
       {excerpt && <p>{excerpt}</p>}
       <a href={u.href} target="_blank" rel="noopener noreferrer">
-        Open {u.hostname} ↗
+        {t("Open", "打开")} {u.hostname} ↗
       </a>
     </details>
   );
 }
 function Card({ call }: { call: ItemCall }) {
+  const t = useText();
   const data = (call.subject ?? call.details) as CardData | undefined;
   if (!data || !Array.isArray(data.rows))
-    return <small>{call.error || "Web Search · No preview available"}</small>;
+    return (
+      <small>
+        {call.error ||
+          t("Web Access · No preview available", "联网访问 · 无预览")}
+      </small>
+    );
   return (
-    <section className={styles.card} aria-label="Web Search">
+    <section className={styles.card} aria-label={t("Web Access", "联网访问")}>
       <div className={styles.line}>
         <strong>{data.label}</strong>
         <small>
@@ -58,10 +66,10 @@ function Card({ call }: { call: ItemCall }) {
       </div>
       <small>
         {!data.ok
-          ? "Request failed · see tool output"
+          ? t("Request failed · see tool output", "请求失败 · 请查看工具输出")
           : data.count
-            ? `${data.count} source${data.count === 1 ? "" : "s"}${data.count > data.rows.length ? ` · ${data.rows.length} previewed` : ""}`
-            : "No source links returned"}
+            ? `${t("Sources", "来源")} · ${data.count}${data.count > data.rows.length ? ` · ${t("Previews", "预览")} ${data.rows.length}` : ""}`
+            : t("No source links returned", "未返回来源链接")}
       </small>
       {data.rows.map(([url, title, status, excerpt], i) => (
         <Preview
@@ -71,10 +79,10 @@ function Card({ call }: { call: ItemCall }) {
           title={title}
           status={
             status === "page"
-              ? "Page excerpt"
+              ? t("Page excerpt", "正文摘录")
               : status === "failed"
-                ? "Fetch failed"
-                : "Search snippet"
+                ? t("Fetch failed", "抓取失败")
+                : t("Search snippet", "搜索摘要")
           }
           excerpt={excerpt}
         />
@@ -83,18 +91,25 @@ function Card({ call }: { call: ItemCall }) {
   );
 }
 function Foot(props: AnswerFootProps) {
+  const t = useText();
   const refs = citations(props.answer.markdown);
   return (
     <>
       {refs.length > 0 && (
-        <div className={styles.foot} aria-label="Sources">
-          <small>Sources · {refs.length}</small>
+        <div className={styles.foot} aria-label={t("Sources", "来源")}>
+          <small>
+            {t("Sources", "来源")} · {refs.length}
+          </small>
           {refs.map((ref) => (
             <Preview
               key={ref.url}
               url={ref.url}
               number={ref.number}
-              status={ref.passage ? "Text to locate" : "Source link"}
+              status={
+                ref.passage
+                  ? t("Text to locate", "定位引文")
+                  : t("Source link", "来源链接")
+              }
               excerpt={ref.passage}
             />
           ))}

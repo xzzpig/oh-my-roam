@@ -1,3 +1,4 @@
+export function extractAccountId(token: string): string | undefined;
 type Hit = {
   url: string;
   title: string;
@@ -32,11 +33,18 @@ export type Result = {
   };
 };
 type Run = (
-  args: object,
+  args: Record<string, unknown>,
   signal: AbortSignal,
-  options?: ReturnType<typeof import("./accounts.ts").searchOptions>,
+  options?: {
+    instances?: import("./accounts.ts").Prepared[];
+    deny?: (reason: "authorization" | "unsupported") => never;
+    allowFetch?: boolean;
+    check?: () => Promise<void>;
+    verifyHeld?: () => void;
+  },
 ) => Promise<Result>;
 export function createNativeCore(): {
+  clear(): void;
   enabledToolNames: readonly string[];
   webSearch: Run;
   fetchContent: Run;

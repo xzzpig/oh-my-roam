@@ -1,0 +1,8 @@
+{
+  "name": "fixture.responses",
+  "title": "Responses fixture",
+  "version": "0.1.0",
+  "description": "Isolated model provider",
+  "default": "on",
+  "requires": ["pi.providers", "pi.harness"]
+}

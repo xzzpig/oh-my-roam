@@ -22,6 +22,12 @@ pnpm publish:check
 - 从 tgz 解包到独立临时目录，在不含工作区 `node_modules` 的插件根加载；可用 Roam 的 `workerScripts` 与 `kindServer` 测试工具验证发现和实际行为。真实实例测试使用独立 `--dir`，从本地目录安装，启用后核对状态、各 facet 构建、设置和模拟请求。不要操作默认实例。离线检查不等同于线上安装。
 - `publish:check` 运行 `openspec validate --all --strict`，拒绝 `openspec/changes/` 下除 `archive/` 外的任何变更目录；之后只读查询官方 npm，检查运行依赖和版本倒退，列出待发（`pending`）和已发（`published`）版本，不打包、不核对制品摘要。存在活动变更时仍可做日常 CI 和打包，不允许正式发布。尚未归档的变更应交由维护者审核和归档，不能为过门禁直接删除。
 
+## 需要构建的运行文件
+
+默认仍按扁平源码检查，不自动执行构建。需要附加运行代码的插件在 `package.json` 同时设置 `scripts.build`、`files` 和非空数组 `roamRuntimeArtifacts`，例如 `["generated/core.cjs"]`。每项是包内精确相对路径，只能使用英文字母开头、由字母、数字、下划线或短横线组成的路径段，文件以 `.js`、`.mjs` 或 `.cjs` 结束。禁止重复、绝对路径、反斜线、点段、隐藏目录、通配、测试、依赖或运行状态目录。
+
+打包前确认新增源码、清单、许可与测试迁移已进入 Git 索引。声明包先用 `git ls-files` 快照受跟踪且符合原规则的顶层路径，再在包内运行 `pnpm run build`。产物必须位于包内、全路径无符号链接且为普通文件。之后仍用 `npm pack --ignore-scripts`，不依赖 `prepack`。归档只接受基线内的原许可路径和全部精确声明文件；即使 `files` 包含，构建新增或遗留的未跟踪 `debug.js` 也会导致失败。不要提交生成物，不在取得上传权限的阶段构建。
+
 ## 本地手动发布（真实上传）
 
 仅在已获授权的可信工作区执行。先核对提交与工作树，按上节检查制品。首次发布前阅读下节账号与权限要求。下例将 `your-plugin` 换成 `versions.json` 中的插件短名：

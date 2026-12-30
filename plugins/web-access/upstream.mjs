@@ -1,1 +1,1 @@
-export { createNativeCore } from "./generated/core.cjs";
+export { createNativeCore, extractAccountId } from "./generated/core.cjs";

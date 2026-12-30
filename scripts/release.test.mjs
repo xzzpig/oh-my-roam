@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { symlinkSync } from "node:fs";
+import { prepareFiles, runtimeArtifacts } from "./release.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -361,4 +364,95 @@ test("visible digest conflict after upload stops the batch", async () => {
     /version conflict/,
   );
   assert.deepEqual(io.calls, { published: 1, tagged: 0 });
+});
+
+test("artifact declarations are exact relative runtime paths and require a build", () => {
+  const file = "generated/core.cjs";
+  assert.deepEqual(runtimeArtifacts(undefined, undefined), []);
+  assert.deepEqual(
+    runtimeArtifacts([file, "dist/sub/module.js", "esm.mjs"], "build"),
+    [file, "dist/sub/module.js", "esm.mjs"],
+  );
+  for (const bad of [
+    null,
+    [],
+    file,
+    [file, file],
+    [1],
+    ...[
+      "/abs.js",
+      "../outside.js",
+      "a/../b.js",
+      "./a.js",
+      "a//b.js",
+      "a\\b.js",
+      "*.js",
+      "foo/.hidden/x.js",
+      "node_modules/a.js",
+      "test/x.js",
+      "foo/state/log.js",
+      "generated/key.json",
+      "foo.ts",
+    ].map((x) => [x]),
+  ])
+    assert.throws(() => runtimeArtifacts(bad, "build"));
+  assert.throws(() => runtimeArtifacts([file], undefined), /scripts.build/);
+});
+test("declared builds freeze tracked sources before build; undeclared builds do not run", (t) => {
+  const dir = temp(t),
+    file = "generated/core.cjs";
+  const files = [
+    "package.json",
+    "plugin.json",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md",
+    "worker.ts",
+  ];
+  for (const f of files) writeFileSync(join(dir, f), "");
+  const script = (code = "") =>
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({
+        name: "fixture",
+        version,
+        scripts: { build: `node -e "${code}"` },
+      }),
+    );
+  script("process.exit(1)");
+  assert.equal(prepareFiles(dir, []).baseline, undefined);
+  /** @param {string[]} args */
+  const git = (...args) => execFileSync("git", args, { cwd: dir });
+  git("init", "-q");
+  git("add", "--", ...files);
+  assert.throws(() => prepareFiles(dir, [file]));
+  writeFileSync(join(dir, "stale.js"), "");
+  script(
+    `const fs=require('node:fs');fs.mkdirSync('generated',{recursive:true});fs.writeFileSync('${file}','');fs.writeFileSync('debug.js','')`,
+  );
+  const inputs = prepareFiles(dir, [file]);
+  /** @param {string[]} extra */
+  const check = (...extra) =>
+    checkFiles([...files, ...extra], inputs.sources, inputs);
+  check(file);
+  assert.throws(() => check(), /Missing packed file/);
+  for (const extra of ["debug.js", "stale.js", "generated/other.cjs"])
+    assert.throws(() => check(file, extra), /Unexpected/);
+  assert.throws(
+    () => checkFiles([...files, file], ["worker.ts"]),
+    /Unexpected/,
+  );
+  assert.throws(
+    () => checkFiles([...files.slice(0, -1), file], inputs.sources, inputs),
+    /worker.ts/,
+  );
+  script("process.exit(0)");
+  rmSync(join(dir, file));
+  assert.throws(() => prepareFiles(dir, [file]), /ENOENT/);
+  symlinkSync("../worker.ts", join(dir, file));
+  assert.throws(() => prepareFiles(dir, [file]), /Symlink/);
+  symlinkSync("generated", join(dir, "alias"));
+  assert.throws(() => prepareFiles(dir, ["alias/core.cjs"]), /Symlink/);
+  mkdirSync(join(dir, "dir.js"));
+  assert.throws(() => prepareFiles(dir, ["dir.js"]), /Invalid/);
 });

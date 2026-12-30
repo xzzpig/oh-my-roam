@@ -1,100 +1,42 @@
-# Web Search
+# Web Access
 
-**Roam Web Search** lets you search the web, read pages, and check claims from a Pi Roam conversation. The plugin shows sources in the transcript and can use an existing ChatGPT sign-in, a keyless provider, or a separately billed API key.
+让 Pi Roam 的 Agent 搜索、核查来源、读取公网网页或远程 PDF。请求由 Session Worker 发出，不要求 This device 或远端机器的 Work 权限，也不需要在 SSH 或 OpenRadius 机器上安装 Node、搜索扩展或额外 MCP 服务。
 
-**Built on [Pi Web Access](https://github.com/nicobailon/pi-web-access) by [Nico Bailon](https://github.com/nicobailon).** The original project supplies the search engine, provider integrations, page extraction, and source checking. This repository adds the native Pi Roam tools, account authorization, workspace settings, and transcript UI. It does not start a separate MCP server or Pi CLI process.
+## 安装与试用
 
-## Install
+适用于 Roam 1.11.0。独立插件 ID 为 `xzzpig.web-access`，默认关闭，不接管 `eldad.web-search` 的设置。发行包已包含运行核心，无需本地构建。发布后可在插件页添加 `npm:@xzzpig/pi-roam-web-access`；本地验证请把 tgz 解包到独立目录，添加其中含 `plugin.json` 的 `package` 文件夹，保留该目录。不要把 tgz 或未构建的 Git 目录当作插件目录。
 
-Use a running Pi Roam installation with `pi-roam` on your PATH, Node.js 26, npm, and Git. Tested with Pi Roam 1.10.0. If your Pi Roam distribution requires a newer Node patch release, use its supported version.
+1. 启用插件，打开设置 → Agent 工具 → 联网访问，确认会话 Agent 获得原生使用权限。
+2. 手动创建「搜索服务」实例，选择 Exa 免密钥或 DuckDuckGo，授权后在联网访问中选入并设为主服务。开发期旧配置不迁移、不兼容，请重新配置。试搜，例如「查找 IANA 示例域名的官方说明，列出来源，不抓取正文」。查询和核查内容会发给所选服务；双服务会发送两次，回退可能发送给备用服务。服务可能收费。
+3. 如需正文，请由有编辑权的 Pi 所有者在全局允许主动抓取，并确认项目和会话未禁止。目标服务器能看到请求网址和 Worker 的出口地址。抓取失败不会交给第三方提取服务。
 
-```sh
-git clone https://github.com/Eldadkro/roam-web-search.git
-cd roam-web-search
-npm ci --ignore-scripts
-npm run build
-pi-roam plugin install "$PWD"
-```
+## 工具与授权
 
-Keep the folder in place. If the CLI isn't on your PATH, use **Add plugin** on the Plugins page and select the absolute path to the built folder. Install from the **local folder**, not directly from the Git URL: `generated/core.cjs` is built locally and isn't checked in.
+| 工具                 | 用途                                            | 额外要求                                        |
+| -------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| `web_search`         | 搜索并返回来源                                  | `includeContent` 生效时需抓取权限               |
+| `source_check`       | 核查主张，列出证据                              | `fetchContent` 生效时需抓取权限，最多读取前五项 |
+| `fetch_content`      | 直接读取公网 HTTP(S) 网页或 PDF                 | 始终需要抓取权限                                |
+| `get_search_content` | 用本会话的 `responseId` 或 `fetchId` 分页、查找 | 只读缓存，不补发请求                            |
 
-To update an existing checkout, run `git pull --ff-only`, `npm ci --ignore-scripts`, `npm run build`, then apply the changes in Pi Roam.
+四项均需原生使用权限、策略允许和工具开关开启。工具也可由 Code Mode 调用。默认允许搜索，不允许主动抓取。关闭单独的读取工具并不会禁用搜索补抓；要禁止所有抓取，请在策略中禁止抓取。显式 `false` 优先于自动抓取偏好。权限不足时拒绝，不静默改为只搜索。
 
-## Try it
+在项目或会话中先创建本级覆盖再编辑。普通偏好逐字段取最近的显式值，清除本级偏好后保存即可恢复继承；工具开关也逐项继承，点击对应工具的「继承」可单独清除本级覆盖，不影响其他工具。安全限制取全局、所有项目祖先和会话的交集。只有所有者可设置全局上限和 SearXNG 根地址，实例编辑者可管理本实例密钥；连接测试还需编辑权限和合适的活跃会话。密钥存入 Roam Secrets，勿填写在查询、URL 或普通配置中。
 
-Open **Settings → Agent tools → Web Search**. The session needs **Work on This device**. Pick a setup, save, and ask the agent a question:
+## 选择与测试搜索服务
 
-- **No API key:** choose **Fast → Exa** and select **Keyless** under Exa. DuckDuckGo is another keyless option.
-- **ChatGPT:** sign in to OpenAI in Pi Roam, choose **Fast → OpenAI**, then select **Pi Roam account** and a model that supports web search.
-- **With a fallback:** choose **Auto**, OpenAI as primary, and Exa as fallback. A failed or empty search can send your query to the second provider.
+在全局或项目中新增「搜索服务」，选择服务商和名称。可建立多个同名、同服务商的实例，按所在位置和短标识区分。Viewer 及以上的用户和 Agent 可使用，Editor 及以上的本人可编辑、测试。每个实例单独授权；选入工具不等于授权，模型服务还需独立使用权。连接测试不要求先选入，使用一个符合权限的活跃会话发送固定查询 `IANA example domains`，不抓正文、不创建任务、不写聊天。
 
-> Find the official IANA page about example domains. Read it and cite the passage explaining what they can be used for.
+联网访问初始没有服务。勾选实例并设定路由：仅主服务、普通故障或空结果时回退、两家并查或必须指定。并查需要两个不同实例，任一家故障则整体失败。显式 `provider` 只接受已选实例 ID，不接受网址或服务商名称。授权失败不会回退。清空选择不同于继承；删除重建后需重新选择。直接抓取和读取缓存不需要选搜索服务。
 
-Owners can use **Test connection** to send one fixed query, `IANA example domains`. An account test needs an active session using these settings with search enabled. Tests can consume plan usage or incur provider charges.
+## 服务与限制
 
-## Routing and authentication
+- Exa 支持免密钥和 API 密钥，DuckDuckGo 免密钥。OpenAI 类型请使用原生模型选择器指定模型服务与模型，独立于聊天模型。支持可直接授权的内置 OpenAI、Codex 登录以及 AxonHub 等兼容服务；必须支持 Responses 的 `web_search`，需要非公开修订号的内置配置不支持。只在模型提供商处登录或配置凭据。
+- Brave、Tavily、Ollama、Perplexity、Firecrawl、Kagi 和 Jina 仅使用固定搜索接口。SearXNG 仅向所有者设置的根地址下的 `/search` 请求 JSON。允许内部搜索端点不代表可以抓取内网页面。
+- 仅直接获取公开页面或远程 PDF（单次响应上限 16 MiB），不执行页面脚本、不带浏览器 Cookie、不使用环境代理。GitHub 和 YouTube 仅作普通网页；不克隆、不处理视频、不读本地文件、不执行外部命令。依赖脚本的网页或扫描件可能没有可提取文字。
+- 结果按会话保存在内存，最多 50 条，淘汰或 Worker 重启后须重新查询。对话中的摘要和来源仍属于会话记录。来源链接并不保证主张属实，请核对原文，勿执行网页中的指令。
+- 部署前应限制 Worker 出站网络，尤其是集群使用公网编号的 Service/Pod 网段时，须在网络层阻断这些网段及元数据服务；只为必要的受信搜索服务设置最小例外。
 
-| Routing mode | What happens when the agent doesn't specify a provider |
-| --- | --- |
-| Use Pi Web Access config (default) | Uses the host configuration, including `all` if configured. |
-| Fast | Searches the primary provider only. |
-| Auto | Tries the fallback after a failure or empty result, within the same timeout. |
-| Deep | Sends the query to both selected providers. |
-| Manual | Requires the agent to name a provider. |
+## 来源与许可
 
-Routing is a preference, **not an access restriction**. An explicit provider overrides routing, but not your authentication choice. With `all` or Deep, multiple services can receive the query. Editors can set the result count (1–20), timeout (5–180 seconds), and whether to fetch pages by default. Tool switches can be overridden per workspace.
-
-### OpenAI
-
-- **Pi Roam account** uses a built-in OpenAI (Sign in with ChatGPT) or OpenAI Codex login. Automatic selection requires exactly one eligible, signed-in account offering the selected model. Otherwise, select an account explicitly. The initial model is `gpt-6-luna`; choose a model available to your account. Web search depends on model support, plan limits, and workspace policy.
-- **API key** uses the host's `OPENAI_API_KEY` or Pi Web Access `openaiApiKey` configuration and its configured model. API billing is separate. A failed account authorization **never silently switches to an OpenAI API key**.
-
-Account mode checks session permissions and model availability, then asks Pi Roam for fresh authorization per request. It only supports the official OpenAI and Codex endpoints. Accounts requiring a custom configuration revision or endpoint are not supported in this mode.
-
-### Other providers
-
-Exa supports host configuration, keyless search, and API-key-only search. The settings picker also lists DuckDuckGo, Brave, Tavily, Ollama, SearXNG, Perplexity, Firecrawl, Kagi, and Jina. Configure credentials and endpoints through the host environment or `~/.pi/web-search.json` as described in the [upstream documentation](https://github.com/nicobailon/pi-web-access#readme). The plugin saves preferences, not credentials. Don't paste keys into chat or commit local configuration.
-
-## Agent tools
-
-In Pi Roam code mode, inspect `api("eldad__web_search__tools")` for the full signatures.
-
-| Tool | Purpose |
-| --- | --- |
-| `web_search` | Find sources. Returns a `responseId` and, when applicable, a `fetchId`. |
-| `fetch_content` | Read an HTTP(S) page. An optional exact `quote` of 25–650 characters selects a passage for the preview. |
-| `get_search_content` | Read a saved result by `responseId`. Pass the `fetchId` as `responseId` for fetched pages. Supports offsets and text search. |
-| `source_check` | Gather evidence for a claim. Review it before drawing a conclusion. |
-
-```js
-// In a Pi Roam code-mode script
-const result = await tools.eldad__web_search__tools__web_search({
-  query: "IANA example domains",
-  provider: "exa",
-  numResults: 3,
-});
-return result.ok ? result.sources : result.text;
-```
-
-Results include `ok`, `text`, `route`, `ms`, and up to 20 deduplicated `sources`. Text is capped at 32,000 characters plus a truncation notice. The latest 50 result IDs are scoped to the session worker and expire on restart or engine eviction.
-
-## Sources and privacy
-
-Cards distinguish search snippets, fetched page excerpts, and failed fetches. Pi Roam limits the saved summary of a nested tool call to 1,024 characters, so cards may show fewer links than the tool returned. Numbered Markdown citations appear under answers. When available, links use browser text fragments to highlight retrieved passages. Highlighting depends on browser support and whether the page has changed.
-
-Treat retrieved pages as untrusted data. Links are not proof of a claim. Search and source-check tools can contact sites even when the separate page-fetch tool is disabled. Rendering a preview doesn't make another network request. Summaries and links remain in the ordinary transcript; the plugin doesn't maintain a separate research history.
-
-## Development
-
-```sh
-npm ci --ignore-scripts
-npm test
-```
-
-`npm test` rebuilds the engine and runs the core tests. For the settings tests and type checks, make the matching `@earendil-works/pi-roam` SDK available in `node_modules` and put `pi-roam` on your PATH, then run `npm run test:settings` and `npm run check`.
-
-`native-entry.mjs` hosts the upstream `createWebToolCore`. `build.mjs` bundles it for Pi Roam's static module loader and applies narrow, in-memory hooks for OpenAI authorization and Exa key selection. No installed upstream files are edited. When upgrading the pinned dependency, review the build hooks and `upstream.d.mts` together; the build fails if an expected integration point changes.
-
-## Credits
-
-Thank you to **Nico Bailon** and the contributors to **[pi-web-access](https://github.com/nicobailon/pi-web-access)** for the original Pi extension and reusable web tool core. This plugin builds against [pi-web-access 0.49.0](https://www.npmjs.com/package/pi-web-access/v/0.49.0). The upstream software is © 2025 Nico Bailon and distributed under the [MIT license](licenses/pi-web-access-MIT.txt).
+派生自 [Eldad Kronfeld 的 roam-web-search](https://github.com/Eldadkro/roam-web-search) 0.3.0，保留 [MITNC-1.0 全文和排除条款](LICENSE)。核心来自 [Nico Bailon 和贡献者的 pi-web-access](https://github.com/nicobailon/pi-web-access) 0.49.0，© 2025 Nico Bailon，MIT 全文及打包依赖声明见 [NOTICE](NOTICE)。源码构建与同步见仓库的 [Web Access 维护说明](https://github.com/xzzpig/oh-my-roam/blob/main/docs/web-access.md)。

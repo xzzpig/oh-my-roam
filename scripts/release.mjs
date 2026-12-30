@@ -3,13 +3,15 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   mkdirSync,
+  lstatSync,
+  realpathSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { prepareUpstreams } from "./prepare-upstreams.mjs";
 import semver from "semver";
@@ -87,16 +89,91 @@ export function candidate(slug, version, dir) {
     );
   }
   assert(Array.isArray(pkg.files) && pkg.files.length > 0);
-  return { slug, name, version, dependencies };
+  const artifacts = runtimeArtifacts(
+    pkg.roamRuntimeArtifacts,
+    pkg.scripts?.build,
+  );
+  return {
+    slug,
+    name,
+    version,
+    dependencies,
+    ...(artifacts.length ? { artifacts } : {}),
+  };
 }
 
-/** @param {string[]} files @param {string[]} required */
-export function checkFiles(files, required) {
+/** @param {unknown} declaration @param {unknown} build @returns {string[]} */
+export function runtimeArtifacts(declaration, build) {
+  if (declaration === undefined) return [];
+  assert(
+    Array.isArray(declaration) && declaration.length,
+    "Expected nonempty roamRuntimeArtifacts",
+  );
+  assert(typeof build === "string" && build.trim(), "Expected scripts.build");
+  const paths = new Set();
+  for (const path of declaration) {
+    assert(
+      typeof path === "string" &&
+        /^(?:[a-zA-Z][\w-]*\/)*[a-zA-Z][\w-]*\.(?:cjs|mjs|js)$/.test(path),
+      "Invalid runtime artifact",
+    );
+    assert(
+      !/(?:^|\/)(?:node_modules|tests?|fixtures?|coverage|artifacts|logs?|data|state|cache|tmp|secrets?|credentials?|roam)\//i.test(
+        path,
+      ),
+      "Forbidden artifact directory",
+    );
+    assert(!paths.has(path), "Duplicate runtime artifact");
+    paths.add(path);
+  }
+  return declaration;
+}
+const sourceFile =
+  /^(?:tsconfig\.json|package\.json|plugin\.json|README\.md|CHANGELOG\.md|LICENSE(?:\.\w+)?|NOTICE(?:\.txt)?|Apache-2\.0\.txt|(?:[a-zA-Z][\w-]*-)?contract\.web\.ts|[a-zA-Z][\w-]*(?:\.module\.css|\.tsx?|\.m?js))$/;
+/** @param {string} dir @param {string[]} artifacts */
+export function prepareFiles(dir, artifacts) {
+  const baseline = artifacts.length
+    ? new Set(
+        execFileSync("git", ["ls-files", "-z", "--", "."], {
+          cwd: dir,
+          encoding: "utf8",
+        })
+          .split("\0")
+          .filter((path) => sourceFile.test(path)),
+      )
+    : undefined;
+  const sources = [...(baseline ?? readdirSync(dir))].filter((f) =>
+    /\.(tsx?|m?js|css)$/.test(f),
+  );
+  if (baseline) {
+    const root = realpathSync(dir);
+    execFileSync("pnpm", ["run", "build"], { cwd: dir, stdio: "inherit" });
+    for (const file of artifacts) {
+      let current = root;
+      for (const part of file.split("/")) {
+        current = join(current, part);
+        assert(
+          !lstatSync(current).isSymbolicLink(),
+          `Symlink in runtime artifact: ${file}`,
+        );
+      }
+      assert(
+        realpathSync(current).startsWith(root + sep) &&
+          lstatSync(current).isFile(),
+        `Invalid runtime artifact: ${file}`,
+      );
+    }
+  }
+  return { baseline, sources, artifacts };
+}
+/** @param {string[]} files @param {string[]} required @param {ReturnType<typeof prepareFiles>} [prepared] */
+export function checkFiles(files, required, prepared) {
+  const artifacts = prepared?.artifacts ?? [];
   for (const file of files)
     assert(
-      /^(?:tsconfig\.json|package\.json|plugin\.json|README\.md|CHANGELOG\.md|LICENSE(?:\.\w+)?|NOTICE(?:\.txt)?|Apache-2\.0\.txt|(?:[a-zA-Z][\w-]*-)?contract\.web\.ts|[a-zA-Z][\w-]*(?:\.module\.css|\.tsx?|\.m?js))$/.test(
-        file,
-      ),
+      artifacts.includes(file) ||
+        (sourceFile.test(file) &&
+          (!prepared?.baseline || prepared.baseline.has(file))),
       `Unexpected packed file: ${file}`,
     );
   for (const file of [
@@ -105,6 +182,7 @@ export function checkFiles(files, required) {
     "README.md",
     "CHANGELOG.md",
     ...required,
+    ...artifacts,
   ])
     assert(files.includes(file), `Missing packed file: ${file}`);
   assert(
@@ -126,6 +204,7 @@ export function gate(base = "openspec/changes") {
 /** @param {ReturnType<typeof candidate>} item */
 async function pack(item) {
   const dir = resolve("plugins", item.slug);
+  const prepared = prepareFiles(dir, item.artifacts ?? []);
   const [result] = JSON.parse(
     execFileSync(
       "npm",
@@ -137,13 +216,14 @@ async function pack(item) {
   const entries = execFileSync("tar", ["-tzf", path], { encoding: "utf8" })
     .trimEnd()
     .split("\n");
-  const sources = readdirSync(dir).filter((f) => /\.(tsx?|m?js|css)$/.test(f));
+  const { sources } = prepared;
   checkFiles(
     entries.map((f) => {
       assert(f.startsWith("package/"));
       return f.slice(8);
     }),
     sources,
+    prepared,
   );
   const temp = mkdtempSync(join(tmpdir(), "roam-pack-"));
   try {

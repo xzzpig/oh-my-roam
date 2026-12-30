@@ -1,2 +1,2 @@
 import { plugin } from "@earendil-works/pi-roam/v1";
-export const search = plugin("eldad.web-search");
+export const search = plugin("xzzpig.web-access");
