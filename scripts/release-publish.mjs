@@ -22,7 +22,15 @@ export async function registry(name) {
 // Both gates accept only stable x.y.z candidates. Privileged jobs install no dependencies.
 /** @param {{name:string,version:string}} item @param {Metadata|null} meta */
 export function checkVersion(item, meta) {
-  if (!meta || meta.versions[item.version]) return;
+  if (!meta) return "pending";
+  const existing = meta.versions[item.version];
+  if (existing) {
+    assert(
+      existing.name === item.name && existing.version === item.version,
+      `Bad registry response: ${item.name}`,
+    );
+    return "published";
+  }
   const [major, minor, patch] = item.version.split(".").map(Number);
   for (const key of Object.keys(meta.versions)) {
     if (!/^\d+\.\d+\.\d+(?:\+[\w.-]+)?$/.test(key)) continue;
@@ -32,27 +40,7 @@ export function checkVersion(item, meta) {
       `Refusing version rollback: ${item.name}`,
     );
   }
-}
-/** @param {Entry} item @param {Metadata|null} meta @param {string|null} taggedIntegrity */
-export function decide(item, meta, taggedIntegrity) {
-  const { name, version, integrity } = item;
-  const published = meta?.versions[version];
-  if (published) {
-    assert(
-      published.name === name &&
-        published.version === version &&
-        published.dist.integrity === integrity,
-      `npm version conflict: ${name}@${version}`,
-    );
-    assert(
-      taggedIntegrity === null || taggedIntegrity === integrity,
-      `Tag conflict: ${name}`,
-    );
-    return taggedIntegrity === null ? "tag" : "skip";
-  }
-  assert(taggedIntegrity === null, `Tag without publication: ${name}`);
-  checkVersion(item, meta);
-  return "publish";
+  return "pending";
 }
 /** @param {Entry} item */
 function tagName(item) {
@@ -125,39 +113,38 @@ export async function execute(items, mode, io, accepted = []) {
   const uploads = [];
   const planned = await Promise.all(
     items.map(async (item) => {
-      const tagged = io.readTag(item);
-      // Only a successful upload of this exact artifact can stand in for a delayed CDN read.
-      if (mode === "tag" && accepted.includes(item.integrity)) {
+      if (mode === "tag") {
+        if (!accepted.includes(item.integrity)) return { item, action: "skip" };
+        const tagged = io.readTag(item);
         assert(
           tagged === null || tagged === item.integrity,
           `Tag conflict: ${item.name}`,
         );
         return { item, action: tagged === null ? "tag" : "skip" };
       }
-      return {
-        item,
-        action: decide(item, await io.registry(item.name), tagged),
-      };
+      if (checkVersion(item, await io.registry(item.name)) === "published")
+        return { item, action: "skip" };
+      assert(
+        io.readTag(item) === null,
+        `Tag without publication: ${item.name}`,
+      );
+      return { item, action: "publish" };
     }),
   );
-  if (mode === "tag")
-    assert(
-      !planned.some(({ action }) => action === "publish"),
-      "Missing npm release",
-    );
   for (const { item, action } of planned) {
-    console.log(
-      tagName(item),
-      mode === "local" && action === "tag"
-        ? "skip (already published; missing Git tag)"
-        : action,
-    );
+    console.log(tagName(item), action);
     if ((mode === "publish" || mode === "local") && action === "publish") {
       io.publish(item, mode === "publish");
       const id = `${item.name}@${item.version}`;
       const meta = await io.registry(item.name).catch(() => undefined);
       if (meta?.versions[item.version]) {
-        decide(item, meta, null);
+        const visible = meta.versions[item.version];
+        assert(
+          visible.name === item.name &&
+            visible.version === item.version &&
+            visible.dist.integrity === item.integrity,
+          `npm version conflict: ${id}`,
+        );
         console.log(`${id}: npm integrity confirmed`);
       } else {
         console.warn(
@@ -191,9 +178,10 @@ if (import.meta.main) {
   /** @type {Entry[]} */ const items = JSON.parse(
     readFileSync("artifacts/release/plan.json", "utf8"),
   );
+  const slugs = new Set(items.map((x) => x.slug));
   assert.deepEqual(
     items.map((x) => x.slug),
-    Object.keys(versions),
+    Object.keys(versions).filter((slug) => slugs.has(slug)),
   );
   for (const item of items) {
     assert.match(item.slug, /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);

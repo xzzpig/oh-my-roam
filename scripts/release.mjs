@@ -258,6 +258,8 @@ async function pack(item) {
 }
 /** @param {ReturnType<typeof candidate>} item @param {(name:string)=>Promise<import("./release-publish.mjs").Metadata|null>} lookup */
 export async function checkRegistry(item, lookup) {
+  const status = checkVersion(item, await lookup(item.name));
+  if (status === "published") return status;
   for (const [name, range] of Object.entries(item.dependencies)) {
     const dep = await lookup(name);
     assert(
@@ -265,9 +267,7 @@ export async function checkRegistry(item, lookup) {
       `No published dependency: ${name}@${range}`,
     );
   }
-  const meta = await lookup(item.name);
-  checkVersion(item, meta);
-  return meta?.versions[item.version] ? "published" : "pending";
+  return status;
 }
 /** @param {string[]} args @param {string[]} slugs */
 export function selectPlugins(args, slugs) {
@@ -306,9 +306,9 @@ export function verifyRelease(
 
 if (import.meta.main) {
   const [mode, ...args] = process.argv.slice(2);
-  assert(["check", "pack", "publish"].includes(mode));
-  const items = plan(args);
-  if (mode === "check" || mode === "publish") {
+  assert(["check", "pack", "prepare", "publish"].includes(mode));
+  let items = plan(args);
+  if (mode !== "pack") {
     execFileSync("openspec", ["validate", "--all", "--strict"], {
       stdio: "inherit",
     });
@@ -321,15 +321,29 @@ if (import.meta.main) {
       })),
     );
     console.table(statuses);
+    const tags = new Set(
+      execFileSync("git", ["tag", "--list", "pi-roam-*@*"], {
+        encoding: "utf8",
+      }).split("\n"),
+    );
+    items = items.filter((item, i) => {
+      if (statuses[i].status === "pending") return true;
+      const tag = `pi-roam-${item.slug}@${item.version}`;
+      if (!tags.has(tag))
+        console.warn(
+          `warning: ${tag}: already published; missing local Git tag, not backfilling`,
+        );
+      return false;
+    });
   } else console.table(items);
-  if (mode === "publish") verifyRelease();
-  if (mode === "pack" || mode === "publish") {
+  if (mode === "publish" && items.length) verifyRelease();
+  if (mode !== "check") {
     mkdirSync(output, { recursive: true });
     const file = join(output, "plan.json");
     rmSync(file, { force: true });
     const packed = await Promise.all(items.map(pack));
     writeFileSync(file, JSON.stringify(packed, null, 2) + "\n");
     console.log("Verified:", packed);
-    if (mode === "publish") await publishLocal(packed);
+    if (mode === "publish" && packed.length) await publishLocal(packed);
   }
 }

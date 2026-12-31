@@ -28,12 +28,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/prepare-upstreams.mjs
       - run: pnpm verify
-      - run: pnpm publish:pack
+      - if: ${{ !inputs.release }}
+        run: pnpm publish:pack
       - if: inputs.release
-        name: Check OpenSpec and npm release eligibility
+        name: Check release eligibility and pack pending versions
         run: |
           npm install --global @fission-ai/openspec@2.2.0
-          pnpm publish:check
+          node scripts/release.mjs prepare
       - if: inputs.release
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

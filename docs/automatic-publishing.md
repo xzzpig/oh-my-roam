@@ -20,7 +20,7 @@ pnpm publish:check
 - `publish:pack` 用 `npm pack --ignore-scripts` 生成真实 tgz，检查文件、解包清单、官方 `pi-roam plugin check` 和适用的 worker 发现与构建。以本次成功生成的 `artifacts/release/plan.json` 为准，不从目录中猜版本。记录每包 SHA-512，核对包中只有所需源码、清单、样式、说明和许可；禁止密钥、私有地址、测试数据和生成状态。文件名检查不能替代内容审阅。
 - 当前支持扁平源码布局。发布包应声明 `files` 和 `publishConfig.access: public`，清单仓库指向 `git+https://github.com/xzzpig/oh-my-roam.git` 及 `plugins/<slug>`。宿主用 peer 和开发依赖，不内置 React、Elanor、Chord 等宿主包。独立运行依赖须已在 npm 可解析，不支持本地路径、私有工作区或打包依赖。新增布局先扩展归档检查与测试。
 - 从 tgz 解包到独立临时目录，在不含工作区 `node_modules` 的插件根加载；可用 Roam 的 `workerScripts` 与 `kindServer` 测试工具验证发现和实际行为。真实实例测试使用独立 `--dir`，从本地目录安装，启用后核对状态、各 facet 构建、设置和模拟请求。不要操作默认实例。离线检查不等同于线上安装。
-- `publish:check` 运行 `openspec validate --all --strict`，拒绝 `openspec/changes/` 下除 `archive/` 外的任何变更目录；之后只读查询官方 npm，检查运行依赖和版本倒退，列出待发（`pending`）和已发（`published`）版本，不打包、不核对制品摘要。存在活动变更时仍可做日常 CI 和打包，不允许正式发布。尚未归档的变更应交由维护者审核和归档，不能为过门禁直接删除。
+- `publish:check` 运行 `openspec validate --all --strict`，拒绝 `openspec/changes/` 下除 `archive/` 外的任何变更目录；之后只读查询官方 npm，仅对待发版本检查运行依赖和版本倒退，列出待发（`pending`）和已发（`published`）版本，不打包、不核对制品摘要。存在活动变更时仍可做日常 CI 和打包，不允许正式发布。尚未归档的变更应交由维护者审核和归档，不能为过门禁直接删除。
 
 ## 需要构建的运行文件
 
@@ -41,9 +41,9 @@ pnpm publish:pack --only your-plugin
 pnpm publish:all --only your-plugin
 ```
 
-**省略 `--only` 会发布全部候选中的待发版本。** `publish:all` 自动执行正式门禁和 `pnpm verify`，重新打包所选插件，整批复核版本、标签与摘要后用本机 npm 登录身份公开上传，按终端提示完成 2FA。已发布且摘要相同的包跳过，摘要冲突则停止；上传后重新核对 npm 完整性。检查结果以本次生成的 `plan.json` 为准。不要给 `publish:all` 传 `--dry-run`，只检查用 `publish:check`。
+**省略 `--only` 会发布全部候选中的待发版本。** `publish:all` 通过正式门禁后按 npm 包名和版本筛选。已发布版本不再打包、比较摘要或上传。没有待发版本时写入空计划并退出；否则运行 `pnpm verify`，只打包待发插件，整批复核版本、标签与制品摘要后用本机 npm 登录身份公开上传，按终端提示完成 2FA。上传后重新核对 npm 完整性。检查结果以本次生成的 `plan.json` 为准。不要给 `publish:all` 传 `--dry-run`，只检查用 `publish:check`。
 
-本地命令不改版本、不写 Git、不生成 Actions provenance。若提示已发布但缺标签，按下文在同一已验证提交运行正式工作流补标签。
+本地命令不改版本、不写 Git、不生成 Actions provenance。已发布版本缺少本地标签时仅警告，不自动补建。
 
 ## 首次配置（维护者操作）
 
@@ -54,10 +54,10 @@ pnpm publish:all --only your-plugin
 
 ## 执行与恢复
 
-[CI](../.github/workflows/ci.yml) 在 PR 和 main 推送时只读验证和打包。[发布流程](../.github/workflows/publish.yml) 串行执行，复用只读检查，正式模式再检查门禁并传递已验证的包。发布任务单独取得 `id-token: write`，校验摘要后用 OIDC 上传并请求 provenance；写标签任务只有 `contents: write`，对本次上传按发布任务回传的摘要核对制品后打标签，已发布的跳过项仍重新核对 npm。两个特权任务均不安装工作区依赖。手动演练不上传 npm、不写标签、不检查正式门禁。
+[CI](../.github/workflows/ci.yml) 在 PR 和 main 推送时只读验证和打包。[发布流程](../.github/workflows/publish.yml) 串行执行，复用只读检查，正式模式在打包前检查门禁，仅打包和传递待发版本。发布任务单独取得 `id-token: write`，校验摘要后用 OIDC 上传并请求 provenance；写标签任务只有 `contents: write`，对本次上传按发布任务回传的摘要核对制品后打标签，跳过项不写标签。两个特权任务均不安装工作区依赖。手动演练不上传 npm、不写标签、不检查正式门禁。
 
 - 逐项核对本次 `plan.json`。用 `npm view <name>@<version> version dist.integrity` 检查版本和完整性摘要，核对 npm 来源证明以及仓库注释标签 `pi-roam-<slug>@<version>` 指向的提交和摘要。
 - 在新的隔离实例执行 `pi-roam plugin install npm:<name>@<version> --dir <隔离目录>`，其中 `name` 为计划中的完整 npm 包名。核对初始状态与 `plugin.json` 的 `default` 一致，再测试手动切换和插件 README 中的基本用法。
 - npm 提示正在处理时，上传已受理，但版本可能尚未公开。本地和 CI 以 `npm publish` 成功为上传受理依据，随后只查询一次。版本尚不可见或查询失败时提示 `registry confirmation pending` 并继续，不轮询、不重复上传；若已可见但摘要不符则立即停止。**不要在处理中重新上传或升版**。稍后运行 `npm view <name>@<version> dist.integrity --registry=https://registry.npmjs.org/`，与本次 `plan.json` 中的 `integrity` 比对。若持续不可见，先查看 npm 账号通知和包状态。
-- npm 查询失败、部分上传或标签推送失败时，先核对已有结果。若没有更新的稳定版，可在同一提交重跑失败任务；若已有新版，不要直接重跑旧上传，请核对版本表并从准备阶段重新运行完整流程。上传前会根据最新 npm 状态复核整个计划，未发布的候选版本如不高于已发布的最高稳定版，全批停止上传。准备门禁通过不代表同版本制品可以重新上传，执行时仍须核对摘要。相同版本和完整性跳过上传，已确认但缺标签时补建到当前已验证提交。批次中途失败不会回滚已上传的包，整个发布任务成功后才进入标签阶段。若制品过期，重新运行完整流程。
-- 版本内容不同、同名标签来源或摘要冲突、无 npm 版本却有标签时立即停止。核实提交、打包环境和 npm 归属，修复版本表或用新版本发布，禁止覆盖、强推或删除他人标签。若 main 已变化，不要未经核对就把旧版标签补到新提交。
+- npm 查询失败、部分上传或标签推送失败时，先核对已有结果。若没有更新的稳定版，可在同一提交重跑失败任务；若已有新版，不要直接重跑旧上传，请核对版本表并从准备阶段重新运行完整流程。上传前会根据最新 npm 状态复核整个计划，未发布的候选版本如不高于已发布的最高稳定版，全批停止上传。若准备期间目标版本已发布，上传时直接跳过。批次中途失败不会回滚已上传的包，整个发布任务成功后才进入标签阶段。若制品过期，重新运行完整流程。
+- 若缺少历史标签，先核实原始发布提交与 npm 制品，另行授权后手动恢复。待发包同名标签来源或摘要冲突、无 npm 版本却有标签时立即停止。核实提交、打包环境和 npm 归属，修复版本表或用新版本发布，禁止覆盖、强推或删除他人标签。若 main 已变化，不要未经核对就把旧版标签补到新提交。

@@ -19,7 +19,7 @@ import {
   gate,
   selectPlugins,
 } from "./release.mjs";
-import { decide, execute } from "./release-publish.mjs";
+import { checkVersion, execute } from "./release-publish.mjs";
 
 /** @param {import('node:test').TestContext} t */
 function temp(t) {
@@ -157,13 +157,14 @@ function fixture() {
     },
   };
 }
-test("normal release, retry after missing tag, idempotent replay", async (t) => {
+test("only the successful upload can create a tag, including tag retries", async (t) => {
   gate(temp(t));
   const io = fixture();
-  await execute([item], "publish", io);
+  const uploads = await execute([item], "publish", io);
   assert.deepEqual(io.calls, { published: 1, tagged: 0 });
   await execute([item], "publish", io);
-  await execute([item], "tag", io);
+  await execute([item], "tag", io, uploads);
+  await execute([item], "tag", io, uploads);
   await execute([item], "publish", io);
   await execute([item], "tag", io);
   assert.deepEqual(io.calls, { published: 1, tagged: 1 });
@@ -179,34 +180,48 @@ test("failed upload cannot cause tagging", async () => {
     }),
     /refused/,
   );
-  await assert.rejects(execute([item], "tag", io), /Missing npm/);
+  await execute([item], "tag", io);
   assert.equal(io.calls.tagged, 0);
 });
-test("preflight rejects conflicting versions and tags before writing any package", async () => {
-  const io = fixture();
-  assert.throws(() => decide(item, null, "existing"), /Tag without/);
-  assert.throws(() => decide(item, published, "other"), /Tag conflict/);
-  const first = { ...item, name: "@xzzpig/pi-roam-first", slug: "first" };
-  await assert.rejects(
-    execute([first, { ...item, integrity: "bad" }], "publish", {
-      ...io,
-      registry: async (key) => (key === item.name ? published : null),
+test("published versions skip dependencies, historical digests and tags even on retry", async () => {
+  const existing = {
+    ...item,
+    integrity: "different",
+    dependencies: { missing: "^1" },
+  };
+  assert.equal(
+    await checkRegistry(existing, async (key) => {
+      assert.equal(key, name);
+      return published;
     }),
-    /version conflict/,
+    "published",
   );
-  assert.deepEqual(io.calls, { published: 0, tagged: 0 });
+  for (const mode of /** @type {const} */ (["local", "publish", "tag"])) {
+    const io = fixture();
+    assert.deepEqual(
+      await execute([existing], mode, {
+        ...io,
+        registry: async () => {
+          assert.notEqual(mode, "tag");
+          return published;
+        },
+        readTag: () => assert.fail("historical tag read"),
+      }),
+      [],
+    );
+    assert.deepEqual(io.calls, { published: 0, tagged: 0 });
+  }
 });
-test("a missing later publication prevents all tag writes", async () => {
+test("unpublished version with an existing tag blocks all uploads", async () => {
   const io = fixture();
-  const missing = { ...item, slug: "other", name: "@xzzpig/pi-roam-other" };
   await assert.rejects(
-    execute([item, missing], "tag", {
+    execute([{ ...item, slug: "first", name: "first" }, item], "publish", {
       ...io,
-      registry: async (name) => (name === item.name ? published : null),
+      readTag: (entry) => (entry === item ? "existing" : null),
     }),
-    /Missing npm release/,
+    /Tag without/,
   );
-  assert.deepEqual(io.calls, { published: 0, tagged: 0 });
+  assert.equal(io.calls.published, 0);
 });
 test("retry checks current stable versions for the whole batch before uploading", async () => {
   const io = fixture();
@@ -226,16 +241,14 @@ test("retry checks current stable versions for the whole batch before uploading"
   );
   assert.deepEqual(io.calls, { published: 0, tagged: 0 });
   const both = { name, versions: { ...newer.versions, ...published.versions } };
-  assert.equal(decide(item, both, null), "tag");
-  assert.equal(decide(item, both, item.integrity), "skip");
-  assert.equal(decide({ ...item, version: "0.10.1" }, newer, null), "publish");
+  assert.equal(checkVersion(item, both), "published");
+  assert.equal(checkVersion({ ...item, version: "0.10.1" }, newer), "pending");
   assert.equal(
-    decide(
-      item,
-      { name, versions: { "1.0.0-beta.1": published.versions[version] } },
-      null,
-    ),
-    "publish",
+    checkVersion(item, {
+      name,
+      versions: { "1.0.0-beta.1": published.versions[version] },
+    }),
+    "pending",
   );
 });
 
@@ -278,22 +291,38 @@ test("local publish skips OIDC and tags, confirms integrity and is idempotent", 
   });
 });
 
-test("local batch refuses conflicts and rollback before uploading any package", async () => {
-  const first = { ...item, name: "first", slug: "first" };
+test("local batch skips already published packages and uploads only pending ones", async () => {
   const io = fixture();
-  for (const candidate of [
-    { ...item, integrity: "different" },
-    { ...item, version: "0.0.9" },
-  ]) {
-    await assert.rejects(
-      execute([first, candidate], "local", {
-        ...io,
-        registry: async (key) => (key === name ? published : null),
-      }),
-      /version conflict|rollback/,
-    );
-  }
-  assert.deepEqual(io.calls, { published: 0, tagged: 0 });
+  const next = {
+    ...item,
+    name: "next",
+    slug: "next",
+    integrity: "sha512-next",
+  };
+  const uploads = await execute(
+    [{ ...item, integrity: "different" }, next],
+    "local",
+    {
+      ...io,
+      registry: async (key) =>
+        key === name
+          ? published
+          : io.calls.published
+            ? {
+                name: key,
+                versions: {
+                  [version]: {
+                    name: key,
+                    version,
+                    dist: { integrity: next.integrity },
+                  },
+                },
+              }
+            : null,
+    },
+  );
+  assert.deepEqual(uploads, [next.integrity]);
+  assert.deepEqual(io.calls, { published: 1, tagged: 0 });
 });
 
 test("accepted uploads warn once without polling and continue the batch", async (t) => {
@@ -332,7 +361,7 @@ test("accepted uploads warn once without polling and continue the batch", async 
 });
 test("only accepted artifacts bypass delayed registry reads, not conflicting tags", async () => {
   const io = fixture();
-  await assert.rejects(execute([item], "tag", io, ["other"]), /Missing npm/);
+  await execute([item], "tag", io, ["other"]);
   await assert.rejects(
     execute([item], "tag", { ...io, readTag: () => "different" }, [
       item.integrity,
